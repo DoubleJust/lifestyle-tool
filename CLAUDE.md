@@ -14,7 +14,7 @@
 ## 必須遵守
 1. 日期一律以 `Asia/Taipei` 為準，用 `yyyy-MM-dd` 字串與半開區間 `[start, endExclusive)`。
 2. 金鑰、token、LINE user ID、持有卡片清單、真實 API 回應樣本、個人紀錄**一律不 commit**。機密只放 Apps Script 的指令碼屬性。萬一誤 commit：先輪替憑證，再清歷史。
-   例外：**公開資料**的精簡測試樣本可以放 `tests/fixtures/`（例如文化部活動 19 筆、只留需要的欄位）；完整的原始回應仍不 commit。
+   例外：**公開資料**的精簡測試樣本可以放 `tests/fixtures/`（例如文化部活動 19 筆、只留需要的欄位）；完整的原始回應仍不 commit，樣本裡的聯絡信箱等個資要遮掉。
 3. 外部資料只用 `textContent` 顯示（用 `docs/js/ui.js` 的 `h()`），**禁止 `innerHTML`**。
 4. 後端新功能一律註冊在 `Code.gs` 的 `ACTIONS` 白名單，設定每日 `limit`，並做輸入驗證（失敗丟 `inputError_()`）。所有回應都是 JSON：`{ok:true,data}` 或 `{ok:false,code}`，不回傳 stack 或原始錯誤訊息。
 5. 前端呼叫後端一律透過 `docs/js/api.js` 的 `call()`（`Content-Type: text/plain`，不可改成 `application/json`）。
@@ -32,36 +32,47 @@
 ## 進度（依規劃書 §9）
 - 步驟 0 通訊 PoC、步驟 1 PWA 骨架、步驟 2 F1 信用卡：**都已通過 iPhone 驗收**。
 - 2026-11-24 完成 UI 改版（前端 1.2.4），擁有者已驗收。
-- 2026-11-25 步驟 3（LINE、`runJob_`、F3 活動＋週五推播；前端 1.3.0、後端 1.3.0）：**已通過驗收**（推播 1 則、重跑不重複、觸發器已設定；iPhone 活動頁、左滑移除、收藏都 OK）。
-- 2026-11-25 前端 1.4.0／後端 1.4.0：
-  - 外部 API 健康狀態（`Health.gs`，指令碼屬性 `HEALTH`）：文化部、LINE 每次呼叫都記錄成功／失敗；`dailyHealthJob` 每天抓一次文化部資料（也預熱快取），格式可疑（`evFeedProblem_`）也算異常。App 開啟時最多每 3 小時問 `health`，異常就在上方顯示紅色提示，設定頁有「資料來源狀態」。新增外部 API 時要接 `healthMark_` 並加進 `HEALTH_SOURCES_`。
-  - 已結束活動的收藏／移除紀錄由 `dailyHealthJob` 每天自動刪除（`events_cache` 每天覆寫、`log` 留 90 天、`push_log` 留 400 天）。
-  - 臺北旅遊網 Open API 有 Cloudflare，Apps Script 被擋（2026-11-25 實測），不採用；Accupass、JOIN+1 沒有公開 API，依規格不爬網頁。
-- 2026-11-27 前端 1.5.0／後端 1.5.0：新增四個活動來源（見架構）。觀光署「活動－觀光資訊資料庫」的 ZIP 從 Apps Script 打不開（可能擋國外 IP），未採用；要用的話改走 TDX（需擁有者註冊取得金鑰）。
-- 2026-11-27 後端實測：桃園、Accupass、JOIN+1 從 Apps Script 都抓得到；臺北旅遊網被 Cloudflare 擋（403），改為**連結模式**（`HEALTH_SOURCES_` 的 `linkOnly`）：每天照樣試抓，抓不到時狀態是 `link`，活動頁只在類別按鈕最後顯示「到 臺北旅遊網 找」，不警告、不推 LINE（前端 1.5.1／後端 1.5.1）。
-- 2026-11-27 後端 1.5.2：其他來源的活動依標題（＋Accupass 標籤）分類到和文化部相同的類別（`SRC_CATEGORY_RULES_`，由上往下第一個符合的為準），另有市集、運動、美食、節慶、旅遊走讀、聚會交友；用真實資料檢查過，「其他」約 1 成。JOIN+1 的測試活動不收。
-- 2026-12-02 前端 1.6.0／後端 1.6.0：類別可複選（記在 `lt.events.cats`，沒活動的類別自動拿掉）。售完／截止的活動不顯示：Accupass 看活動頁 RSC 的 `registerBtn`（停用或 textKey 是售完、結束之類）、JOIN+1 看頁首狀態標籤（截止報名／活動結束／額滿／候補）；文化部沒有售完資訊（`onSales` 只是有無售票，OPENTIX 的狀態是前端載入的），只排除標題註明取消／停演的（`EV_CANCELLED_RE_`）。
+- 2026-11-25 步驟 3（LINE、`runJob_`、F3 活動＋週五推播）：**已通過驗收**（推播 1 則、重跑不重複、觸發器已設定；iPhone 活動頁、左滑移除、收藏都 OK）。
+- 步驟 3 之後的擴充（都已上線，擁有者在 iPhone 上使用中）：
+  - 2026-11-25 前端 1.4.0／後端 1.4.0：外部 API 健康狀態與異常提示、每天清理過期的收藏／移除紀錄、主畫面名稱與橘色圖示；週五推播改 10 點、每月上限改 50 則。
+  - 2026-11-27 前端 1.5.x／後端 1.5.x：新增臺北旅遊網、桃園觀光行事曆、Accupass、JOIN+1 四個來源；臺北旅遊網改連結模式；新來源依內容分類。
+  - 2026-12-02 前端 1.6.x／後端 1.6.0：類別複選、排除售完／截止／取消的活動、切換分頁保留自訂日期與捲動位置、iPhone 日期欄位對齊。
+- **目前版本：前端 1.6.3、後端 1.6.0。**
 - 下一步：步驟 4（F4-A Maps URL）。
-  - 活動篩選邏輯：後端 `EventsLib.gs`（純函式，`tests/events.test.mjs` 用 node:vm 載入測試）、前端 `docs/js/lib/events.js`。
-  - 左滑移除／收藏存在試算表 `event_prefs`（手機電腦同步）；已移除的活動不出現在查詢與週五推播。
-  - 前端本機快取 `docs/js/lib/eventcache.js`（localStorage `lt.events.*`）：查詢結果最多 5 個期間，資料日期是今天就不再呼叫後端；舊資料先顯示再背景更新；收藏／移除狀態超過 30 分鐘在背景和後端同步。
-  - 地址沒寫縣市時用行政區名稱判斷，再不行才用經緯度矩形（台北矩形會包到新北，所以只當最後手段）。
+
+## 活動功能重點（F3）
+- 邏輯：後端 `EventsLib.gs`（文化部篩選、搜尋、推播文字、推播判斷）與 `SourcesLib.gs`（其他來源解析、分類、合併），都是純函式，`tests/` 用 node:vm 載入測試；前端 `docs/js/lib/events.js`（期間、篩選）、`eventcache.js`（本機快取）、`health.js`（異常提示文字）。
+- 縣市：地址沒寫縣市時用行政區名稱判斷，再不行才用經緯度矩形（台北矩形會包到新北，只當最後手段）。
+- 篩選：期間（本週／下週／未來 30 天／自訂）＋日子（不限／平日／週末）＋🌙晚上（19:00 以後開始）＋地區＋類別（可複選，`lt.events.cats`）。自訂日期記在 `lt.events.custom`。
+- 其他來源的類別：`SRC_CATEGORY_RULES_` 依標題（＋Accupass 標籤）判斷，用和文化部相同的類別，另有市集、運動、美食、節慶、旅遊走讀、聚會交友。
+- 不顯示：Accupass 報名按鈕停用或售完（活動頁 RSC 的 `registerBtn`）、JOIN+1 頁首狀態是截止報名／活動結束／額滿／候補、文化部標題註明取消或停演（`EV_CANCELLED_RE_`）。文化部沒有售完資訊（`onSales` 只代表有無售票，OPENTIX 的售票狀態是前端載入的）。
+- 左滑移除／收藏存在試算表 `event_prefs`（手機電腦同步），已移除的活動不出現在查詢與週五推播；活動結束後由 `dailyHealthJob` 自動刪除紀錄。
+- 本機快取（localStorage `lt.events.*`）：查詢結果最多 5 個期間，資料日期是今天就不再呼叫後端；舊資料先顯示再背景更新；收藏／移除狀態超過 30 分鐘在背景和後端同步。
+- 資料來源健康狀態（`Health.gs`，指令碼屬性 `HEALTH`）：每次呼叫外部 API 都記錄成功／失敗，`dailyHealthJob` 每天檢查。異常（`fail`／`stale`）時 App 上方出現紅色提示、活動頁出現「到 ○○ 找」紅框，連續 2 天失敗推 1 則 LINE；**連結模式**（`linkOnly`，目前只有臺北旅遊網）抓不到時只在類別按鈕最後放「到 臺北旅遊網 找」，不警告。新增外部 API 時要接 `healthMark_` 並加進 `HEALTH_SOURCES_`。
+- 查證過不採用的：臺北旅遊網 Open API 與活動年曆 JSON 都被 Cloudflare 擋（Apps Script 403）；觀光署「活動－觀光資訊資料庫」的 ZIP 從 Apps Script 打不開（可能擋國外 IP），要用得改走 TDX（需擁有者註冊取得金鑰）。
+
+## 後端資料
+- 試算表「Lifestyle Tool 資料」：`settings`、`my_cards`、`log`（留 90 天）、`events_cache`（文化部，每天覆寫）、`extra_cache`（其他來源，各來源成功時覆寫自己的列）、`push_log`（留 400 天）、`event_prefs`（收藏／移除）。新增工作表要加進 `Sheets.gs` 的 `SHEETS_`，請擁有者執行 `setupSheets()`。
+- 指令碼屬性：`APP_TOKEN`、`SHEET_ID`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_USER_ID`、`KILL_SWITCH`；程式自己寫的 `EV_CACHE_DATE`、`HEALTH`、`rl_<action>`（每日呼叫次數）。
+- 觸發器由 `setupTriggers()` 建立（只動 `MANAGED_` 裡的）；改觸發器後請擁有者再執行一次。
 
 ## 視覺設計（2026-11-24 擁有者定案，新頁面一律沿用）
 - 淺色「柔和圓潤」：奶油色底、白色大圓角區塊、圓形（pill）輸入框與按鈕、圓角底部分頁列，主色橘。
 - 深色「純黑細框」：純黑底、深灰區塊；彩色只用在細框、數字和重點標籤。深淺色跟著系統設定（`prefers-color-scheme`），**兩種模式都要檢查**。
 - 顏色、圓角一律用 `docs/css/style.css` 的 CSS 變數（`--bg`、`--surface`、`--field`、`--accent`、`--r1-*`～`--r3-*` 等），不要在 JS 或新 CSS 寫死色碼。
-- 現成元件：`.card`（區塊）、`button.chip` + `aria-pressed`（單選按鈕）、`.search-row`、`.opts`、`.result.rank-N`（依排名輪流橘／紫／綠）、`.part`、`.tag`（`key` 粗體強調、`bad` 紅字）。
+- 現成元件：`.card`（區塊）、`button.chip` + `aria-pressed`（選取按鈕，期間等為單選、類別為複選）、`a.chip-link`（「到 ○○ 找」的橘色連結按鈕）、`.search-row`、`.opts`、`.result.rank-N`（依排名輪流橘／紫／綠）、`.part`、`.tag`（`key` 粗體強調、`bad` 紅字）。
 - 擁有者偏好：**資訊要完整**（方案、上限、期限、計算方式都要看得到，不要為了好看而省略）；數字不要放太大（結果的 % 是 26px，太大會「很老人」）。
 - 改外觀前先做樣板截圖給擁有者選。樣板可暫放 `docs/_mockups/`（**檔名不可叫 index.html**，會被 SW 當成 App 外殼），截完圖就刪除，不 commit。
 
 ## 測試與驗收
 - `npm test`（`node --test tests/`）。`tests/data.test.mjs` 用真實資料寫了擁有者的常用情境，改回饋規則時要一起更新。
-- 前端改完：測試 → 本機瀏覽器手機尺寸（淺色＋深色）檢查、看 console → bump 版本 → commit、push → 請擁有者在 iPhone 主畫面 App 按「重新載入」驗收。
+- 前端改完：測試 → 本機瀏覽器手機尺寸（淺色＋深色）檢查、看 console → bump 版本 → commit、push → **確認 GitHub Pages 已發佈新版本**（`curl https://doublejust.github.io/lifestyle-tool/js/config.js` 看 `APP_VERSION`）→ 請擁有者在 iPhone 主畫面 App 按「重新載入」驗收。
+- GitHub Pages 發佈偶爾會在「Upload artifact」失敗（GitHub 端的問題，網站會停在舊版）：用 `https://api.github.com/repos/DoubleJust/lifestyle-tool/actions/runs?per_page=3` 查，失敗就推一個空 commit 重新發佈。這台電腦沒有 `gh`。
 - 信用卡資料的欄位說明與資料決策紀錄在 `docs/data/README.md`。
 
 ## 本機預覽
 - `node tools/serve.mjs 8080` → http://localhost:8080/（`.claude/launch.json` 的 `poc` 設定）
 - 本機的 service worker 會一直給舊版：測新版前先在 console 執行「unregister 所有 SW、刪除所有 caches，再 `location.reload()`」。只改 hash 不會重新載入頁面。
+- 內建瀏覽器的預覽窗格在背景時不會送 scroll 事件、`requestAnimationFrame` 也不會執行，測捲動相關功能要注意。
 - 圖示：`node tools/make-icons.mjs` 重新產生 `docs/icons/`
 - `docs/poc.html` 是步驟 0 的連線測試頁，保留作除錯用。
