@@ -112,9 +112,10 @@ export function showMatches(show, { days = 'all', evening = false } = {}, range 
 }
 
 /**
- * 篩選後端結果。f = { city: 'all'|'臺北'|'桃園', days, evening, cat: 'all'|類別名稱, hidden: Set<uid> }
+ * 篩選後端結果。f = { city: 'all'|'臺北'|'桃園', days, evening, cat, hidden: Set<uid> }
+ *   cat：類別可複選，Set／陣列／單一名稱；空的或 'all'＝不限。
  * 縣市、日子、時段以場次為單位：只留符合的場次，沒有場次的活動就拿掉。
- * 回傳 { events, ongoing, cats: [{ name, count }], total }：
+ * 回傳 { events, ongoing, cats: [{ name, count }], total, ongoingTotal }：
  *   cats 與 total 是類別篩選前的數量，且只算區間內開演的活動（和摘要的「共 N 個活動」一致）。
  */
 export function filterEvents(data, { city = 'all', days = 'all', evening = false, cat = 'all', hidden = null } = {}) {
@@ -132,8 +133,9 @@ export function filterEvents(data, { city = 'all', days = 'all', evening = false
   for (const ev of ongoing) counts.set(ev.catName, 0);
   for (const ev of events) counts.set(ev.catName, (counts.get(ev.catName) || 0) + 1);
   const cats = [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
-  const byCat = (ev) => cat === 'all' || ev.catName === cat;
-  return { events: events.filter(byCat), ongoing: ongoing.filter(byCat), cats, total: events.length };
+  const catSet = cat instanceof Set ? cat : Array.isArray(cat) ? new Set(cat) : cat && cat !== 'all' ? new Set([cat]) : new Set();
+  const byCat = (ev) => catSet.size === 0 || catSet.has(ev.catName);
+  return { events: events.filter(byCat), ongoing: ongoing.filter(byCat), cats, total: events.length, ongoingTotal: ongoing.length };
 }
 
 /** 依第一個場次的日期分組：[{ day: 'yyyy-MM-dd', events: [...] }]，保持原本的時間順序 */

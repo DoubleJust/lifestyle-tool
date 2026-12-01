@@ -221,18 +221,36 @@ function srcLdEvent_(html) {
 }
 
 /** 列表＋活動頁細節（details[id]，可缺）→ 場次列。只收實體活動。 */
+/**
+ * Accupass 活動頁的報名按鈕狀態（RSC 裡的 registerBtn）→ { open: true|false|null, price }
+ *   textKey 'Publish'＝可報名／購票；按鈕停用或 textKey 是售完、結束之類 → open=false；找不到 → null（不確定就照常顯示）
+ */
+function accupassParseStatus_(html) {
+  const p = srcNextPayload_(html);
+  const i = p.indexOf('"registerBtn":{');
+  if (i < 0) return { open: null, price: '' };
+  const btn = srcObjectsAt_(p.slice(i + '"registerBtn":'.length), '{')[0];
+  if (!btn) return { open: null, price: '' };
+  const key = String(btn.textKey || '');
+  const closed = btn.isDisabled === true || /sold|end|close|expire|full|stop|cancel|over|finish/i.test(key);
+  const n = Number(btn.priceSource != null ? btn.priceSource : btn.price);
+  const price = !isFinite(n) || btn.price === undefined ? '' : n === 0 ? '免費' : 'NT$' + n + ' 起';
+  return { open: !closed, price: price, key: key };
+}
+
 function accupassRows_(items, details, from, toEx) {
   const rows = [];
   items.forEach(function (it) {
     if (!it.offline) return;
     const d = (details && details[it.id]) || null;
+    if (d && d.open === false) return;   // 售完、停止報名或已結束
     const addr = d && d.addr ? d.addr.replace(/^台灣|^臺灣/, '') : '';
     let where = { city: it.city, approx: false };
     if (addr) { const w = srcCity_(addr, null); if (w.city || EV_CITY_RE_.test(addr)) where = w; }
     const r = srcRow_('accupass', {
       id: it.id, title: it.name, url: 'https://www.accupass.com/event/' + it.id,
       start: (d && d.start) || it.start, end: (d && d.end) || it.end, city: where.city, approx: where.approx,
-      venue: d ? d.venue : '', addr: addr, price: d ? d.price : '', tags: it.tags
+      venue: d ? d.venue : '', addr: addr, price: d ? d.price || d.btnPrice || '' : '', tags: it.tags
     }, from, toEx);
     if (r) rows.push(r);
   });
@@ -279,9 +297,14 @@ function join1ParseEvent_(html) {
   const addr = t[k] || '';
   const venue = t[k + 1] || '';
   const fee = t[k + 2] || '';
+  // 頁首的狀態標籤：在「報名查詢」前面（開放報名／尚未開放／截止報名／活動結束／開放候補…）
+  const q = t.indexOf('報名查詢');
+  const badge = q > 0 && t[q - 1].length <= 8 ? t[q - 1] : '';
   return {
     title: title, start: start, end: end, addr: addr, venue: venue,
-    price: /收費|免費|\$|元|NT|費用|付費/.test(fee) && fee.length <= 40 ? fee : ''
+    price: /收費|免費|\$|元|NT|費用|付費/.test(fee) && fee.length <= 40 ? fee : '',
+    status: badge,
+    open: badge ? !/截止|結束|額滿|候補|售完|取消|停止/.test(badge) : null
   };
 }
 
@@ -289,6 +312,7 @@ function join1Rows_(events, from, toEx) {
   const rows = [];
   events.forEach(function (e) {
     if (!e || /^(測試|test\d*)$|測試活動/i.test(e.title)) return;   // 主辦方留在網站上的測試活動
+    if (e.open === false) return;                                    // 截止報名、額滿（候補）、活動結束
     const where = srcCity_(e.addr, null);
     const r = srcRow_('join1', {
       id: e.code, title: e.title, url: 'https://join1.app/event/' + e.code, start: e.start, end: e.end,

@@ -123,3 +123,18 @@ test('safeUrl：只接受 http(s)', () => {
   assert.equal(safeUrl('https://a b'), '');
   assert.equal(safeUrl(null), '');
 });
+
+test('filterEvents：類別可複選（Set／陣列），空的＝全部', () => {
+  assert.deepEqual(filterEvents(data, { cat: new Set(['音樂', '戲劇']) }).events.map((e) => e.uid), ['a', 'b', 'c']);
+  assert.deepEqual(filterEvents(data, { cat: ['戲劇'] }).events.map((e) => e.uid), ['b']);
+  assert.deepEqual(filterEvents(data, { cat: new Set(['展覽']) }).ongoing.map((e) => e.uid), ['d']);
+  assert.equal(filterEvents(data, { cat: new Set() }).events.length, 3);
+  assert.equal(filterEvents(data, { cat: 'all' }).events.length, 3);
+  assert.equal(filterEvents(data, { cat: new Set(['音樂']) }).total, 3, 'total 是類別篩選前的數量');
+});
+
+test('filterEvents：ongoingTotal 是類別篩選前的長期活動數', () => {
+  const r = filterEvents(data, { cat: new Set(['戲劇']) });
+  assert.equal(r.ongoing.length, 0);
+  assert.equal(r.ongoingTotal, 1);
+});

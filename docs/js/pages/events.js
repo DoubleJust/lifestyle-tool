@@ -47,7 +47,10 @@ export function mount(view, opts = {}) {
   let days = pick('events.days', DAYS, 'all');
   let evening = get('events.evening', '0') === '1';
   let city = pick('events.city', CITIES, 'all');
-  let cat = 'all';
+  // 類別可複選；空的＝全部。記在本機，換期間／日子／地區時保留（沒有活動的類別會自動拿掉）
+  let cats = new Set();
+  try { const v = JSON.parse(get('events.cats', '[]')); if (Array.isArray(v)) cats = new Set(v.filter((x) => typeof x === 'string')); } catch { /* 忽略 */ }
+  const saveCats = () => set('events.cats', JSON.stringify([...cats]));
   let data = null;
   let seq = 0;
   let updating = false;     // 正在背景更新本機存的舊結果
@@ -66,11 +69,11 @@ export function mount(view, opts = {}) {
   const presetBtns = chipGroup('期間', PRESETS, (id) => {
     preset = id; set('events.preset', id); sync(); if (id !== 'custom') run();
   });
-  const dayBtns = chipGroup('日子', DAYS, (id) => { days = id; set('events.days', id); cat = 'all'; sync(); render(); });
+  const dayBtns = chipGroup('日子', DAYS, (id) => { days = id; set('events.days', id); sync(); render(); });
   const eveningBtn = h('button', { type: 'button', class: 'chip', onclick: () => {
-    evening = !evening; set('events.evening', evening ? '1' : '0'); cat = 'all'; sync(); render();
+    evening = !evening; set('events.evening', evening ? '1' : '0'); sync(); render();
   } }, '🌙 晚上');
-  const cityBtns = chipGroup('地區', CITIES, (id) => { city = id; set('events.city', id); cat = 'all'; sync(); render(); });
+  const cityBtns = chipGroup('地區', CITIES, (id) => { city = id; set('events.city', id); sync(); render(); });
 
   const startInput = h('input', { id: 'ev-start', type: 'date', min: today, max: addDays(today, 60), value: today });
   const endInput = h('input', { id: 'ev-end', type: 'date', min: today, max: addDays(today, 90), value: addDays(today, 6) });
@@ -85,7 +88,7 @@ export function mount(view, opts = {}) {
   const sourceNote = h('p', { class: 'form-note' });
   const setSourceNote = (fetched) => {
     sourceNote.textContent = `資料來源：文化部藝文活動、臺北旅遊網、桃園觀光行事曆、Accupass、JOIN+1（每天早上更新${fetched ? `，文化部資料 ${fetched}` : ""}）。` +
-      '晚上＝19:00 以後開始。向左滑可以移除活動，之後不再出現。';
+      '晚上＝19:00 以後開始。Accupass、JOIN+1 已售完或截止報名、以及標題註明取消的活動不會顯示。類別可以複選。向左滑可以移除活動，之後不再出現。';
   };
   setSourceNote(null);
 
@@ -103,7 +106,7 @@ export function mount(view, opts = {}) {
   const status = h('p', { class: 'status', role: 'status' });
   const summary = h('p', { class: 'match', role: 'status' });
   const fallback = h('div', { class: 'card ev-fallback', hidden: true });
-  const catRow = h('div', { class: 'chips ev-cats', role: 'group', 'aria-label': '類別' });
+  const catRow = h('div', { class: 'chips ev-cats', role: 'group', 'aria-label': '類別（可複選）' });
   const results = h('div', { id: 'ev-results' });
   view.append(modeRow, form, status, fallback, summary, catRow, results);
 
@@ -145,7 +148,6 @@ export function mount(view, opts = {}) {
     }
     const key = `${range.start}|${range.endExclusive}`;
     const my = ++seq;
-    cat = 'all';
     updating = false;
     updateError = '';
     if (cache.has(key)) { data = cache.get(key); render(); return; }
@@ -201,7 +203,15 @@ export function mount(view, opts = {}) {
   function render() {
     if (!data || mode !== 'search') return;
     const range = data.range;
-    const f = filterEvents(data, { city, days, evening, cat, hidden: prefs.hidden });
+    let f = filterEvents(data, { city, days, evening, cat: cats, hidden: prefs.hidden });
+    // 選過的類別在這次結果裡沒有活動就拿掉，免得畫面空白卻看不到是哪個類別造成的
+    const present = new Set(f.cats.map((c) => c.name));
+    const stale = [...cats].filter((c) => !present.has(c));
+    if (stale.length) {
+      stale.forEach((c) => cats.delete(c));
+      saveCats();
+      f = filterEvents(data, { city, days, evening, cat: cats, hidden: prefs.hidden });
+    }
     const where = city === 'all' ? '台北、桃園' : cityName(city);
     const when = [days !== 'all' ? DAYS.find((d) => d.id === days).name : '', evening ? '晚上' : ''].filter(Boolean).join('・');
     const localHidden = [...(data.events || []), ...(data.ongoing || [])].filter((ev) => prefs.hidden.has(ev.uid)).length;
@@ -219,15 +229,22 @@ export function mount(view, opts = {}) {
     summary.replaceChildren(
       h('b', {}, rangeLabel(range) + (when ? `・${when}` : '')),
       ` ${where}共 ${f.total} 個活動` +
-        (f.ongoing.length ? `，另有 ${f.ongoing.length} 個長期展覽或課程進行中` : '') +
-        (hiddenCount ? `（已移除 ${hiddenCount} 個）` : '')
+        (f.ongoingTotal ? `，另有 ${f.ongoingTotal} 個長期展覽或課程進行中` : '') +
+        (hiddenCount ? `（已移除 ${hiddenCount} 個）` : '') +
+        (cats.size ? `；選了 ${[...cats].join('、')}：${f.events.length} 個活動${f.ongoing.length ? `、${f.ongoing.length} 個長期` : ''}` : '')
     );
 
     catRow.replaceChildren(...(f.cats.length > 1 ? [{ name: 'all', label: `全部 ${f.total}` },
       ...f.cats.map((c) => ({ name: c.name, label: c.count ? `${c.name} ${c.count}` : c.name }))]
       .map((c) => h('button', {
-        type: 'button', class: 'chip', 'aria-pressed': c.name === cat ? 'true' : 'false',
-        onclick: () => { cat = c.name; render(); }
+        type: 'button', class: 'chip', 'aria-pressed': (c.name === 'all' ? cats.size === 0 : cats.has(c.name)) ? 'true' : 'false',
+        onclick: () => {
+          if (c.name === 'all') cats.clear();
+          else if (cats.has(c.name)) cats.delete(c.name);
+          else cats.add(c.name);
+          saveCats();
+          render();
+        }
       }, c.label)) : []), ...linkOnly.map(linkChip));   // 連結模式的網站放在類別最後
 
     const out = [];

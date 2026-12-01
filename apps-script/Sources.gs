@@ -51,8 +51,21 @@ const SRC_FETCHERS_ = {
     const pages = srcFetchAll_(wanted.map(function (it) { return 'https://www.accupass.com/event/' + it.id; }), 10);
     const details = {};
     let ok = 0;
-    wanted.forEach(function (it, i) { const d = pages[i] ? srcLdEvent_(pages[i]) : null; if (d) { details[it.id] = d; ok++; } });
-    return { parsed: items.length, rows: accupassRows_(items, details, from, toEx), note: 'list=' + items.length + ' pages=' + ok + '/' + wanted.length };
+    let closed = 0;
+    wanted.forEach(function (it, i) {
+      const d = pages[i] ? srcLdEvent_(pages[i]) : null;
+      if (!d) return;
+      const st = accupassParseStatus_(pages[i]);
+      d.open = st.open;
+      d.btnPrice = st.price;
+      if (st.open === false) closed++;
+      details[it.id] = d;
+      ok++;
+    });
+    return {
+      parsed: items.length, rows: accupassRows_(items, details, from, toEx),
+      note: 'list=' + items.length + ' pages=' + ok + '/' + wanted.length + ' closed=' + closed
+    };
   },
   join1: function (from, toEx) {
     const urls = join1ParseSitemap_(srcFetch_('https://join1.app/sitemap/events.xml')).slice(0, SRC_MAX_PAGES_.join1);

@@ -76,7 +76,7 @@ test('JOIN+1：sitemap＋活動頁', () => {
   const e = J(gas.join1ParseEvent_(fx('join1-event.html')));
   assert.deepEqual({ ...e }, {
     title: '這個可以聊嗎？', start: '2026-11-27 20:00', end: '2026-11-27 23:00',
-    addr: '新竹縣竹北市大同街76號1樓', venue: '波粼 Polybox', price: '現場收費'
+    addr: '新竹縣竹北市大同街76號1樓', venue: '波粼 Polybox', price: '現場收費', status: '開放報名', open: true
   });
   // 新竹的活動不收；同一頁改成台北地址就收
   assert.equal(J(gas.join1Rows_([{ ...e, code: 'AJXGRH' }], FROM, TO)).length, 0);
@@ -128,4 +128,38 @@ test('JOIN+1：主辦方的測試活動不收', () => {
   const e = { title: '測試', start: '2026-12-01 10:00', end: '2026-12-01 11:00', addr: '臺北市中正區', venue: 'x', price: '', code: 'T1' };
   assert.equal(J(gas.join1Rows_([e, { ...e, title: 'TEST2' }, { ...e, title: '打開台北測試活動09V0002' }], FROM, TO)).length, 0);
   assert.equal(J(gas.join1Rows_([{ ...e, title: '測試你的耐力：夜跑' }], FROM, TO)).length, 1, '標題含「測試」但不是測試活動');
+});
+
+test('售完／截止／取消的活動不顯示', () => {
+  // JOIN+1：頁首狀態「截止報名」→ 不收（就算改成台北地址也不收）
+  const closed = J(gas.join1ParseEvent_(fx('join1-event-closed.html')));
+  assert.equal(closed.status, '截止報名');
+  assert.equal(closed.open, false);
+  assert.equal(J(gas.join1Rows_([{ ...closed, code: 'BHU1TL', addr: '臺北市中山區南京東路1號' }], FROM, TO)).length, 0);
+  for (const badge of ['活動結束', '開放候補', '已額滿']) {
+    const html = fx('join1-event.html').replace('>開放報名<', '>' + badge + '<');
+    assert.equal(gas.join1ParseEvent_(html).open, false, badge);
+  }
+  assert.equal(gas.join1ParseEvent_(fx('join1-event.html').replace('>開放報名<', '>尚未開放<')).open, true, '尚未開放的還能報名');
+
+  // Accupass：報名按鈕可用＝照常顯示，並補上票價；按鈕停用或售完＝不收
+  const ev = fx('accupass-event.html');
+  const st = J(gas.accupassParseStatus_(ev));
+  assert.deepEqual(st, { open: true, price: 'NT$900 起', key: 'Publish' });
+  assert.equal(gas.accupassParseStatus_(ev.replace('\\"isDisabled\\":false', '\\"isDisabled\\":true')).open, false);
+  assert.equal(gas.accupassParseStatus_(ev.replace('\\"textKey\\":\\"Publish\\"', '\\"textKey\\":\\"SoldOut\\"')).open, false);
+  assert.equal(gas.accupassParseStatus_('<html></html>').open, null, '找不到狀態就照常顯示');
+  const items = J(gas.accupassParseList_(fx('accupass-home.html')));
+  const id = '2610271121376513690090';
+  const d = { ...J(gas.srcLdEvent_(ev)), open: true, btnPrice: st.price };
+  const rows = J(gas.accupassRows_(items, { [id]: d }, FROM, TO));
+  assert.equal(rows.find((r) => r.uid === 'accupass-' + id).price, 'NT$900 起', 'JSON-LD 沒有票價時用按鈕上的');
+  assert.ok(!J(gas.accupassRows_(items, { [id]: { ...d, open: false } }, FROM, TO)).some((r) => r.uid === 'accupass-' + id));
+
+  // 文化部：標題註明取消／停演的節目不收，一般用到「取消」兩字的不受影響
+  const show = { time: '2026/12/05 19:30:00', endTime: '2026/12/05 21:00:00', location: '臺北市中正區中山南路21-1號' };
+  let n = 0;
+  const ev2 = (title) => ({ UID: 'x' + (++n), title, category: '1', showInfo: [show] });
+  const kept = J(gas.evToShowRows_([ev2('【節目取消】致敬蕭斯塔科維奇'), ev2('（停演）冬季音樂會'), ev2('「取消」的藝術'), ev2('取消文化的反思講座'), ev2('【延期】春季音樂會')], FROM, TO));
+  assert.deepEqual(kept.map((r) => r.title), ['「取消」的藝術', '取消文化的反思講座', '【延期】春季音樂會']);
 });

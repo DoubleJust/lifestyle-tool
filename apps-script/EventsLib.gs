@@ -11,6 +11,8 @@ const EV_SOURCE_ = 'moc';             // 去重鍵的 source 部分（之後補�
 const EV_MAX_TITLE_ = 120;
 const EV_MAX_PRICE_ = 200;
 const EV_MAX_TEXT_ = 300;
+// 文化部資料沒有「售完」欄位（onSales 只是有沒有售票），只能從標題看出取消：【節目取消】、（停演）…
+const EV_CANCELLED_RE_ = /[【\[(（〔]\s*[^】\])）〕]{0,6}(取消|停演|停辦|停止演出)\s*[】\])）〕]|^\s*(取消|停演)[:：｜|]/;
 
 /** 已確認的類別代碼；其他代碼一律顯示「其他」 */
 const EV_CATEGORIES_ = {
@@ -109,7 +111,7 @@ function evToShowRows_(raw, fromYmd, toYmdExclusive) {
     if (!ev || typeof ev !== 'object' || !ev.UID) return;
     const uid = String(ev.UID).slice(0, 64);
     const title = evClean_(ev.title, EV_MAX_TITLE_);
-    if (!title) return;
+    if (!title || EV_CANCELLED_RE_.test(title)) return;   // 標題註明取消、停演的節目不收
     const cat = String(ev.category || '');
     const url = evUrl_(ev.sourceWebPromote) || evUrl_(ev.webSales);
     const src = evClean_(ev.sourceWebName, 40);
