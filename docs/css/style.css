@@ -262,9 +262,16 @@ button.choice.active { background: var(--chip-on-bg); color: var(--chip-on-fg); 
 .result .status { margin: 10px 0 0; }
 
 /* ── 活動頁 ── */
-input[type="date"] { min-height: 44px; }
+/* 日期欄位：iOS 預設把日期置中、而且有最小寬度，兩格並排會超出卡片 → 改成靠左、可縮小 */
+input[type="date"] {
+  display: block; min-height: 44px; min-width: 0; max-width: 100%;
+  text-align: left; line-height: 1.3;
+}
+input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+input[type="date"]::-webkit-datetime-edit { padding: 0; }
 .ev-custom[hidden] { display: none; }
-.ev-custom .grid2 label { margin-top: 12px; }
+.ev-custom .grid2 > div { min-width: 0; }
+.ev-custom .grid2 label { margin-top: 12px; padding-left: 16px; }   /* 和框內的日期文字對齊（輸入框左右各 16px） */
 .ev-cats { margin: 0 4px 6px; }
 .ev-cats button.chip { background: var(--surface); box-shadow: var(--shadow); }
 .ev-cats button.chip[aria-pressed="true"] { background: var(--chip-on-bg); }
