@@ -27,6 +27,15 @@ const prefs = loadPrefs();
 const persistPrefs = () => savePrefs(prefs);
 
 let toastEl = null;
+// 捲動位置：在活動頁時持續記錄（切換分頁的瞬間瀏覽器會先捲到頂端，離開時才讀會拿到 0）
+let lastScroll = 0;
+function trackScroll() {
+  if (location.hash === '#events') lastScroll = window.scrollY;
+}
+// 點底部分頁按鈕的當下也記一次（有些瀏覽器在背景時不送 scroll 事件）
+function trackTabTap(e) {
+  if (e.target.closest?.('.tabbar a') && location.hash === '#events') lastScroll = window.scrollY;
+}
 let toastTimer = 0;
 
 const pick = (key, list, fallback) => {
@@ -53,6 +62,7 @@ export function mount(view, opts = {}) {
   const saveCats = () => set('events.cats', JSON.stringify([...cats]));
   let data = null;
   let seq = 0;
+  let ranOnce = false;
   let updating = false;     // 正在背景更新本機存的舊結果
   let updateError = '';     // 背景更新失敗的原因（仍顯示舊結果）
   stored.prune(today);
@@ -75,8 +85,14 @@ export function mount(view, opts = {}) {
   } }, '🌙 晚上');
   const cityBtns = chipGroup('地區', CITIES, (id) => { city = id; set('events.city', id); sync(); render(); });
 
-  const startInput = h('input', { id: 'ev-start', type: 'date', min: today, max: addDays(today, 60), value: today });
-  const endInput = h('input', { id: 'ev-end', type: 'date', min: today, max: addDays(today, 90), value: addDays(today, 6) });
+  // 自訂日期記在本機：切換分頁或重開 App 回來時自動用同一段日期查詢（已過的起日改成今天）
+  let savedCustom = null;
+  try { savedCustom = JSON.parse(get('events.custom', 'null')); } catch { savedCustom = null; }
+  const okDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const customStart = okDate(savedCustom?.start) && savedCustom.start >= today ? savedCustom.start : today;
+  const customEnd = okDate(savedCustom?.end) && savedCustom.end >= customStart ? savedCustom.end : addDays(customStart, 6);
+  const startInput = h('input', { id: 'ev-start', type: 'date', min: today, max: addDays(today, 60), value: customStart });
+  const endInput = h('input', { id: 'ev-end', type: 'date', min: customStart, max: addDays(today, 90), value: customEnd });
   startInput.addEventListener('change', () => { endInput.min = startInput.value || today; });
   const custom = h('div', { class: 'ev-custom' },
     h('div', { class: 'grid2' },
@@ -143,14 +159,17 @@ export function mount(view, opts = {}) {
     if (preset === 'custom') {
       range = customRange(startInput.value, endInput.value, today);
       if (range.error) { setStatus(status, range.error, 'warn'); return; }
+      set('events.custom', JSON.stringify({ start: startInput.value, end: endInput.value }));
     } else {
       range = presetRange(preset, today);
     }
     const key = `${range.start}|${range.endExclusive}`;
     const my = ++seq;
+    const firstRun = !ranOnce;   // 剛切回這個分頁的第一次查詢才還原捲動位置
+    ranOnce = true;
     updating = false;
     updateError = '';
-    if (cache.has(key)) { data = cache.get(key); render(); return; }
+    if (cache.has(key)) { data = cache.get(key); render(); if (firstRun) restoreScroll(); return; }
 
     // 先顯示本機存的結果；是今天的資料就不用再向後端要
     const saved = stored.get(key);
@@ -463,10 +482,19 @@ export function mount(view, opts = {}) {
   }
 
   function start() {
-    if (preset === 'custom') setStatus(status, '選好日期後按「查詢」。', '');
+    // 自訂：有記住的日期就直接查；第一次用才請使用者選日期
+    if (preset === 'custom' && !savedCustom) setStatus(status, '選好日期後按「查詢」。', '');
     else run();
   }
 
+  // 從別的分頁切回來時，回到離開前的捲動位置
+  function restoreScroll() {
+    const y = lastScroll;
+    if (y > 0) setTimeout(() => window.scrollTo(0, y), 0);   // app.js 換頁後會同步捲到頂端，等它做完再捲回來
+  }
+
+  window.addEventListener('scroll', trackScroll, { passive: true });
+  document.addEventListener('click', trackTabTap, true);
   sync();
   if (mode === 'favs') {
     loadFavs();
@@ -480,6 +508,8 @@ export function mount(view, opts = {}) {
 }
 
 export function unmount() {
+  window.removeEventListener('scroll', trackScroll);
+  document.removeEventListener('click', trackTabTap, true);
   clearTimeout(toastTimer);
   toastEl?.remove();
   toastEl = null;
