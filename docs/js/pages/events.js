@@ -249,8 +249,8 @@ export function mount(view, opts = {}) {
       h('b', {}, rangeLabel(range) + (when ? `・${when}` : '')),
       ` ${where}共 ${f.total} 個活動` +
         (f.ongoingTotal ? `，另有 ${f.ongoingTotal} 個長期展覽或課程進行中` : '') +
-        (hiddenCount ? `（已移除 ${hiddenCount} 個）` : '') +
-        (cats.size ? `；選了 ${[...cats].join('、')}：${f.events.length} 個活動${f.ongoing.length ? `、${f.ongoing.length} 個長期` : ''}` : '')
+        (hiddenCount ? `（已移除 ${hiddenCount} 個）` : '')
+      // 不寫出選了哪些類別：摘要的行數會跟著變，每次點類別畫面就會跳動（選了什麼看按鈕就知道）
     );
 
     catRow.replaceChildren(...(f.cats.length > 1 ? [{ name: 'all', label: `全部 ${f.total}` },
