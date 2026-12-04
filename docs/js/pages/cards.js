@@ -22,6 +22,22 @@ async function loadData() {
   return data;
 }
 
+// 上次的搜尋：{ q: 店名, picked: 選的通路 id, cat: 手動類別, holiday, date: 搜尋那天 }
+const LAST_KEY = 'cards.last';
+function readLast() {
+  try {
+    const v = JSON.parse(get(LAST_KEY, 'null'));
+    if (!v || typeof v !== 'object') return null;
+    return {
+      q: typeof v.q === 'string' ? v.q.slice(0, 100) : '',
+      picked: typeof v.picked === 'string' ? v.picked : null,
+      cat: typeof v.cat === 'string' ? v.cat : '',
+      holiday: v.holiday === true,
+      date: typeof v.date === 'string' ? v.date : ''
+    };
+  } catch { return null; }
+}
+
 function cachedMyCards() {
   try { return JSON.parse(get(MY_CARDS_KEY, 'null')); } catch { return null; }
 }
@@ -149,6 +165,16 @@ export async function mount(view) {
   catSelect.addEventListener('change', () => { if (hasQuery() || catSelect.value) run(); });
   holidayBox.addEventListener('change', () => { if (hasQuery()) run(); });
 
+  // ── 上次的搜尋：切頁或重開 App 回來時還原並重算（國定假日只在同一天沿用） ──
+  const last = readLast();
+  if (last) {
+    nameInput.value = last.q;
+    pickedId = last.picked;
+    if (categories.some((c) => c.id === last.cat)) catSelect.value = last.cat;
+    holidayBox.checked = last.holiday && last.date === todayTaipei();
+    if (last.q || catSelect.value) run();
+  }
+
   // ── 計算並顯示 ──
   function run() {
     clearTimeout(typeTimer);
@@ -157,6 +183,7 @@ export async function mount(view) {
     set('cards.amount', String(amount));
 
     const query = nameInput.value.trim();
+    saveLast(query);
     const found = query ? findMerchantsScored(query, merchants).map((s) => s.m) : [];
     const merchant = found.find((m) => m.id === pickedId) || found[0] || null;
     renderChooser(catSelect.value ? [] : found, merchant);
@@ -187,6 +214,12 @@ export async function mount(view) {
     results.replaceChildren(...(list.length ? list.map(renderResult) : [
       card(null, h('p', { class: 'muted' }, '沒有適用的卡片。'))
     ]));
+  }
+
+  function saveLast(query) {
+    set(LAST_KEY, JSON.stringify({
+      q: query, picked: pickedId, cat: catSelect.value, holiday: holidayBox.checked, date: todayTaipei()
+    }));
   }
 
   // 店名比對到 2 個以上通路時，列出按鈕讓使用者選
