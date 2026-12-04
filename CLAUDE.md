@@ -74,7 +74,7 @@
 - 淺色「柔和圓潤」：奶油色底、白色大圓角區塊、圓形（pill）輸入框與按鈕、圓角底部分頁列，主色橘。
 - 深色「純黑細框」：純黑底、深灰區塊；彩色只用在細框、數字和重點標籤。深淺色跟著系統設定（`prefers-color-scheme`），**兩種模式都要檢查**。
 - 顏色、圓角一律用 `docs/css/style.css` 的 CSS 變數（`--bg`、`--surface`、`--field`、`--accent`、`--r1-*`～`--r3-*` 等），不要在 JS 或新 CSS 寫死色碼。
-- 現成元件：`.card`（區塊）、`button.chip` + `aria-pressed`（選取按鈕，期間等為單選、類別為複選）、`a.chip-link`（「到 ○○ 找」的橘色連結按鈕）、`.search-row`、`.opts`、`.result.rank-N`（依排名輪流橘／紫／綠）、`.part`、`.tag`（`key` 粗體強調、`bad` 紅字）。
+- 現成元件：`.card`（區塊）、`button.chip` + `aria-pressed`（選取按鈕，期間等為單選、類別為複選）、`a.chip-link`（「到 ○○ 找」的橘色連結按鈕）、`.search-row`、`.opts`、`.result.rank-N`（依排名輪流橘／紫／綠）、`.part`、`.tag`（`key` 粗體強調、`bad` 紅字）、`a.map-btn.main`／`.sub`（大的地圖按鈕，橘色／細框）、`.pl-group`（左側小標＋chip 列）、`.pl-modal`（彈出結果視窗）。
 - 擁有者偏好：**資訊要完整**（方案、上限、期限、計算方式都要看得到，不要為了好看而省略）；數字不要放太大（結果的 % 是 26px，太大會「很老人」）。
 - 改外觀前先做樣板截圖給擁有者選。樣板可暫放 `docs/_mockups/`（**檔名不可叫 index.html**，會被 SW 當成 App 外殼），截完圖就刪除，不 commit。
 
