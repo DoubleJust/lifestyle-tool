@@ -25,6 +25,10 @@ export function fallbackSources(sources) {
 /** 有問題的來源 → 一行提示文字；沒問題回空陣列。unknown（還沒檢查過）不算問題。 */
 export function healthProblems(sources) {
   return (Array.isArray(sources) ? sources : []).flatMap((s) => {
+    if (s.status === 'fail' && s.key === 'line') {
+      // LINE 只在推播時檢查：失敗後要等下一次推播成功才會恢復，提示要講清楚是「推播送不出去」
+      return [`LINE 推播送不出去（${fmtTime(s.since)} 起${s.fails > 1 ? `，連續 ${s.fails} 次` : ''}），下一次推播成功後提示就會消失`];
+    }
     if (s.status === 'fail') {
       return [`${s.name}抓不到資料（${fmtTime(s.since)} 起${s.fails > 1 ? `，連續 ${s.fails} 次` : ''}）${s.scrape ? '，網頁可能改版，需要修 tool' : ''}`];
     }

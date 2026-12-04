@@ -22,9 +22,22 @@ const PREFS_SYNC_MS = 30 * 60 * 1000;   // 收藏／移除狀態超過 30 分鐘
 // 查詢結果：記憶體（本次開啟期間）＋ localStorage（重開 App 也在，最多 5 個期間）
 const cache = new Map();                  // `${start}|${endExclusive}` → 後端結果
 const stored = createResultCache();
+// 跨過午夜（app.js 發出 lt:newday）：記憶體裡的結果是昨天的，清掉（本機存的結果會依 fetched 日期判斷要不要重抓）
+window.addEventListener('lt:newday', () => cache.clear());
 // 收藏／移除狀態：以後端為準，操作時先樂觀更新，並存一份在本機
 const prefs = loadPrefs();
 const persistPrefs = () => savePrefs(prefs);
+// 還在送出中的收藏／移除（uid → { state, chain }）：同一個活動的請求排隊依序送出（後端不保證先到先處理），
+// 後端回傳的狀態覆寫本機時，再把這些還沒送完的變更套回去
+const pendingPrefs = new Map();
+function applyPendingPrefs() {
+  for (const [uid, p] of pendingPrefs) {
+    prefs.favs.delete(uid);
+    prefs.hidden.delete(uid);
+    if (p.state === 'fav') prefs.favs.add(uid);
+    if (p.state === 'hidden') prefs.hidden.add(uid);
+  }
+}
 
 let toastEl = null;
 // 捲動位置：在活動頁時持續記錄（切換分頁的瞬間瀏覽器會先捲到頂端，離開時才讀會拿到 0）
@@ -188,7 +201,7 @@ export function mount(view, opts = {}) {
       if (my !== seq) return;
       cache.set(key, d);
       stored.put(key, d);
-      if (Array.isArray(d.favUids)) { prefs.favs = new Set(d.favUids); persistPrefs(); }
+      if (Array.isArray(d.favUids)) { prefs.favs = new Set(d.favUids); applyPendingPrefs(); persistPrefs(); }
       data = d;
       updating = false;
       sync();
@@ -312,6 +325,7 @@ export function mount(view, opts = {}) {
     saveFavData(d);
     prefs.favs = new Set((d.favs || []).map((e) => e.uid));
     prefs.hidden = new Set((d.hidden || []).map((e) => e.uid));
+    applyPendingPrefs();
     prefs.syncedAt = Date.now();
     persistPrefs();
     sync();
@@ -362,14 +376,22 @@ export function mount(view, opts = {}) {
   }
   const rerender = () => { persistPrefs(); sync(); if (mode === 'favs') renderFavs(); else render(); };
 
-  async function savePref(uid, state, extra, undoLocal) {
-    try {
-      await api('events.setPref', { uid, state, ...extra });
-    } catch (err) {
-      undoLocal();
-      rerender();
-      showToast(errText(err, '儲存失敗'));
-    }
+  function savePref(uid, state, extra, undoLocal) {
+    const prev = pendingPrefs.get(uid)?.chain || Promise.resolve();
+    const entry = { state, chain: null };
+    entry.chain = prev.then(async () => {
+      try {
+        await api('events.setPref', { uid, state, ...extra });
+      } catch (err) {
+        undoLocal();
+        rerender();
+        showToast(errText(err, '儲存失敗'));
+      } finally {
+        if (pendingPrefs.get(uid) === entry) pendingPrefs.delete(uid);
+      }
+    });
+    pendingPrefs.set(uid, entry);
+    return entry.chain;
   }
 
   function hideEvent(ev) {

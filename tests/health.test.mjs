@@ -64,6 +64,19 @@ test('evExpiredPrefUids_：今天以後沒有場次的收藏／移除紀錄', ()
   assert.deepEqual(J(gas.evExpiredPrefUids_([], rows, '2026-11-25')), []);
 });
 
+test('evExpiredPrefUids_：今天資料裡沒有（售完、超出範圍）但還沒辦完的不刪', () => {
+  const today = '2026-12-05';
+  const snap = (end) => ({ uid: 'x', title: 't', shows: [{ start: '2026-12-01 19:00', end }] });
+  const prefs = [
+    { uid: 'soldout', state: 'fav', at: '2026-11-01', snap: snap('2026-12-20 21:00') },   // 售完被拿掉，快照還有場次
+    { uid: 'today', state: 'fav', at: '2026-11-01', snap: snap('2026-12-05 21:00') },     // 今天最後一場
+    { uid: 'over', state: 'fav', at: '2026-11-01', snap: snap('2026-12-04 21:00') },      // 已結束
+    { uid: 'hidRecent', state: 'hidden', at: '2026-11-10', snap: null },                  // 移除 25 天
+    { uid: 'hidOld', state: 'hidden', at: '2026-11-05', snap: null }                      // 移除滿 30 天
+  ];
+  assert.deepEqual(J(gas.evExpiredPrefUids_(prefs, [], today)), ['over', 'hidOld']);
+});
+
 test('healthReport_：連結模式的來源抓不到時回報 link（不算異常）', () => {
   const now = 100 * H;
   const r = Object.fromEntries(J(gas.healthReport_({ taipei: { status: 'fail', at: now, since: now, fails: 3, msg: 'HTTP 403' }, accupass: { status: 'fail', at: now, since: now, fails: 2, msg: 'x' } }, now)).map((x) => [x.key, x]));

@@ -10,10 +10,12 @@ export function initServiceWorker() {
   const banner = document.getElementById('update-banner');
   const applyBtn = document.getElementById('update-apply');
 
+  let userApplied = false;   // 使用者按了「重新載入」
   const showUpdate = (worker) => {
     banner.hidden = false;
     applyBtn.onclick = () => {
       applyBtn.disabled = true;
+      userApplied = true;
       worker.postMessage({ type: 'SKIP_WAITING' });
     };
   };
@@ -35,9 +37,11 @@ export function initServiceWorker() {
     });
   }).catch((err) => console.warn('SW 註冊失敗', err));
 
+  // 只有使用者按了「重新載入」才重新整理；第一次安裝時 SW 接手（clients.claim）也會觸發 controllerchange，
+  // 那時不要重新整理，否則正在輸入的內容（例如設定頁的 token）會不見
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloading) return;
+    if (reloading || !userApplied) return;
     reloading = true;
     location.reload();
   });

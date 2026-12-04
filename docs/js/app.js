@@ -1,6 +1,7 @@
 // App 進入點：hash 路由、分頁切換、service worker 註冊。
 import { initServiceWorker } from './sw-client.js';
 import { checkHealth } from './health.js';
+import { todayTaipei } from './lib/events.js';
 
 const ROUTES = {
   cards:    { title: '今天刷哪張？', load: () => import('./pages/cards.js') },
@@ -54,6 +55,20 @@ async function render() {
 
 window.addEventListener('hashchange', render);
 render();
+
+// App 放在背景跨過午夜後切回來：頁面裡的「今天」還是昨天 → 通知各頁（清快取）並重新載入目前頁面
+let renderedDay = todayTaipei();
+function checkNewDay() {
+  if (document.visibilityState !== 'visible') return;
+  const now = todayTaipei();
+  if (now === renderedDay) return;
+  renderedDay = now;
+  window.dispatchEvent(new CustomEvent('lt:newday', { detail: now }));
+  render();
+}
+document.addEventListener('visibilitychange', checkNewDay);
+window.addEventListener('pageshow', checkNewDay);
+window.addEventListener('focus', checkNewDay);
 initServiceWorker();
 checkHealth();   // 外部 API 異常時在上方顯示提示（最多每 3 小時問一次後端）
 

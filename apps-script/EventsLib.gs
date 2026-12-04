@@ -425,12 +425,22 @@ function evFeedProblem_(raw, rows) {
 }
 
 /**
- * 收藏／移除紀錄中，活動已經結束的 uid（今天以後沒有任何場次）。
+ * 收藏／移除紀錄中，活動已經結束的 uid。
  * rows 必須是「今天」的快取（只含結束日 ≥ 今天的場次），否則不要呼叫。
+ * 今天的資料裡沒有這個活動，不代表活動結束了（售完、額滿的 Accupass／JOIN+1 活動在抓資料時就被拿掉；
+ * 文化部只收 92 天內的場次），所以：
+ *   - 收藏：收藏時的快照裡還有結束日 ≥ 今天的場次 → 保留
+ *   - 移除（沒有快照）：設定後 EV_PREF_GRACE_DAYS_ 天內 → 保留
  */
+const EV_PREF_GRACE_DAYS_ = 30;
 function evExpiredPrefUids_(prefs, rows, today) {
   const alive = {};
   rows.forEach(function (r) { if (r.end.slice(0, 10) >= today) alive[r.uid] = true; });
+  prefs.forEach(function (p) {
+    const shows = p.snap && Array.isArray(p.snap.shows) ? p.snap.shows : [];
+    if (shows.some(function (s) { return String(s.end || s.start || '').slice(0, 10) >= today; })) alive[p.uid] = true;
+    if (!shows.length && /^\d{4}-\d{2}-\d{2}$/.test(p.at || '') && addDays_(p.at, EV_PREF_GRACE_DAYS_) > today) alive[p.uid] = true;
+  });
   const out = [];
   prefs.forEach(function (p) { if (!alive[p.uid] && out.indexOf(p.uid) < 0) out.push(p.uid); });
   return out;
