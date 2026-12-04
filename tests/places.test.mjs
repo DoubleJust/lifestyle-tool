@@ -5,9 +5,10 @@ import {
   FOOD, DRINK, BUDGETS, buildQuery, mapUrls, pickIndex, spinTarget, indexAtRotation, isBudget
 } from '../docs/js/lib/places.js';
 
-test('轉盤項目：食物 30 格、飲料 15 家，標籤不重複', () => {
+test('轉盤項目：食物 30 格、飲料 16 家，標籤不重複', () => {
   assert.equal(FOOD.length, 30);
-  assert.equal(DRINK.length, 15);
+  assert.equal(DRINK.length, 16);
+  assert.ok(DRINK.some((x) => x.label === '日出茶太'));
   for (const gone of ['春水堂', '茶之魔手', '八曜和茶', 'UG樂己', '珍煮丹', '大苑子']) {
     assert.ok(!DRINK.some((x) => x.label === gone), `擁有者拿掉的：${gone}`);
   }
@@ -30,7 +31,9 @@ test('buildQuery：只有一般類別加價位', () => {
   assert.equal(buildQuery(beef, 'mid'), '中價位 牛肉麵');
   assert.equal(buildQuery(beef, 'high'), '高級 牛肉麵');
   assert.equal(buildQuery(beef, 'xxx'), '牛肉麵', '不認得的價位當不限');
-  assert.equal(buildQuery(FOOD.find((x) => x.label === '炒/燴飯'), 'cheap'), '平價 炒飯 燴飯');
+  assert.equal(buildQuery(FOOD.find((x) => x.label === '炒/燴飯'), 'cheap'), '平價 炒飯', '擁有者指定只搜炒飯');
+  assert.equal(buildQuery(FOOD.find((x) => x.label === '炒/乾麵'), 'any'), '乾麵');
+  assert.equal(buildQuery(FOOD.find((x) => x.label === '鹹酥雞/雞排'), 'any'), '雞排');
   assert.equal(buildQuery(FOOD.find((x) => x.label === '先吃甜點'), 'any'), '甜點');
   assert.equal(buildQuery(FOOD.find((x) => x.label === '麥當勞'), 'high'), '麥當勞', '店名不加價位');
   assert.equal(buildQuery(DRINK.find((x) => x.label === '50嵐'), 'cheap'), '50嵐');

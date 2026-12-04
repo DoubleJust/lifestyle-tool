@@ -60,8 +60,17 @@ export function mount(view) {
   if (!WHEELS[mode]) mode = 'food';
   let budget = store.get('places.budget', DEFAULT_BUDGET);
   if (!isBudget(budget)) budget = DEFAULT_BUDGET;
+  // 各轉盤上次轉到的項目（記在本機，重開後轉盤停在那一格、結果區塊直接顯示）
   const rotation = { food: 0, drink: 0 };
-  const picked = { food: null, drink: null };   // 這次開啟期間各轉盤最後轉到的項目
+  const picked = { food: null, drink: null };
+  for (const m of Object.keys(WHEELS)) {
+    const items = WHEELS[m];
+    const idx = items.findIndex((it) => it.label === store.get(`places.last.${m}`, ''));
+    if (idx >= 0) {
+      picked[m] = items[idx];
+      rotation[m] = spinTarget(0, idx, items.length, 0, 0);
+    }
+  }
   let spinning = false;
   let timer = 0;
 
@@ -78,7 +87,8 @@ export function mount(view) {
   wheelBox.addEventListener('click', spin);
   wheelBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spin(); } });
   const wheelNote = h('p', { class: 'form-note pl-wheel-note' });
-  const wheelCard = card(null, wheelBox, spinBtn, wheelNote);
+  const budgetRow = h('div', { class: 'pl-group pl-budget-row' });   // 只有「吃什麼」顯示
+  const wheelCard = card(null, wheelBox, budgetRow, spinBtn, wheelNote);
   let rotEl = null;
 
   // ── 結果 ──
@@ -128,6 +138,7 @@ export function mount(view) {
       spinning = false;
       spinBtn.disabled = false;
       picked[m] = items[idx];
+      store.set(`places.last.${m}`, items[idx].label);
       if (m === mode) { renderResult(); openModal(m); }
     }, ms + 80);
   }
@@ -144,18 +155,36 @@ export function mount(view) {
     ];
   }
 
+  /** 價位按鈕（轉盤下方、結果卡、彈出視窗三處共用，選了就三處一起更新） */
+  function budgetChips() {
+    return [
+      h('span', { class: 'pl-group-label' }, '價位'),
+      h('div', { class: 'chips' }, BUDGETS.map((b) => h('button', {
+        type: 'button', class: 'chip', 'aria-pressed': String(b.id === budget),
+        onclick: () => setBudget(b.id)
+      }, b.label)))
+    ];
+  }
+
+  function setBudget(id) {
+    budget = id;
+    store.set('places.budget', budget);
+    renderBudgetRow();
+    renderResult();
+    renderModalBody();
+  }
+
+  function renderBudgetRow() {
+    budgetRow.hidden = mode !== 'food';
+    budgetRow.replaceChildren(...(mode === 'food' ? budgetChips() : []));
+  }
+
   /** 結果內容（價位／關鍵字／地圖按鈕；搞笑格是一句話）。結果卡和彈出視窗共用。 */
   function resultBody(item) {
     if (item.kind === 'joke') return [h('p', { class: 'pl-joke' }, item.msg)];
     const parts = [];
     if (item.kind === 'search') {
-      parts.push(h('div', { class: 'pl-group' },
-        h('span', { class: 'pl-group-label' }, '價位'),
-        h('div', { class: 'chips' }, BUDGETS.map((b) => h('button', {
-          type: 'button', class: 'chip', 'aria-pressed': String(b.id === budget),
-          onclick: () => { budget = b.id; store.set('places.budget', budget); renderResult(); renderModalBody(); }
-        }, b.label)))
-      ));
+      parts.push(h('div', { class: 'pl-group' }, ...budgetChips()));
     } else {
       parts.push(h('p', { class: 'form-note' }, '這是店名，直接搜尋店名，不加價位。'));
     }
@@ -236,6 +265,7 @@ export function mount(view) {
     closeModal();
     modeBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(MODES[i].id === mode)));
     renderWheel();
+    renderBudgetRow();
     renderResult();
   }
 

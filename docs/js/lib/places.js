@@ -8,13 +8,13 @@
 // 食物轉盤（2026-12-05 擁有者指定的 30 格，順序照原清單）
 export const FOOD = [
   { label: '便當', q: '便當', kind: 'search' },
-  { label: '炒/燴飯', q: '炒飯 燴飯', kind: 'search' },
-  { label: '炒/乾麵', q: '炒麵 乾麵', kind: 'search' },
+  { label: '炒/燴飯', q: '炒飯', kind: 'search' },
+  { label: '炒/乾麵', q: '乾麵', kind: 'search' },
   { label: '永和豆漿', q: '永和豆漿', kind: 'name' },
   { label: '咖哩飯', q: '咖哩飯', kind: 'search' },
   { label: '隨便', kind: 'joke', msg: '「隨便」最難吃了，再轉一次！' },
   { label: '睡著就不餓了', kind: 'joke', msg: '晚安 😴 真的餓了再轉一次。' },
-  { label: '鹹酥雞/雞排', q: '鹹酥雞 雞排', kind: 'search' },
+  { label: '鹹酥雞/雞排', q: '雞排', kind: 'search' },
   { label: '滷味', q: '滷味', kind: 'search' },
   { label: '先吃甜點', q: '甜點', kind: 'search' },
   { label: '披薩', q: '披薩', kind: 'search' },
@@ -41,11 +41,11 @@ export const FOOD = [
 
 // 飲料轉盤：以網路溫度計 DailyView「手搖飲料」口碑聲量排行（2026/6/11～7/10，引自食尚玩家
 // 〈手搖飲TOP10排行榜〉）為底，2026-12-05 擁有者調整：拿掉春水堂、茶之魔手、八曜和茶，
-// 加一沐日、五桐號、鶴茶樓、一芳、COMEBUY、水巷茶弄。
+// 加一沐日、五桐號、鶴茶樓、一芳、COMEBUY、水巷茶弄、日出茶太。
 export const DRINK_SOURCE = '以網路溫度計 DailyView 手搖飲口碑聲量排行（2026/6/11～7/10）為底，再依個人喜好增減';
 export const DRINK = [
   '50嵐', '茶湯會', 'CoCo都可', '麻古茶坊', '得正', '迷客夏', '龜記', '先喝道', '清心福全',
-  '一沐日', '五桐號', '鶴茶樓', '一芳', 'COMEBUY', '水巷茶弄'
+  '一沐日', '五桐號', '鶴茶樓', '一芳', 'COMEBUY', '水巷茶弄', '日出茶太'
 ].map((name) => ({ label: name, q: name, kind: 'name' }));
 
 export const WHEELS = { food: FOOD, drink: DRINK };
