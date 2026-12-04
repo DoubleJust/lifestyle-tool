@@ -102,9 +102,9 @@ export function mount(view, opts = {}) {
     h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary' }, '查詢'))
   );
   const sourceNote = h('p', { class: 'form-note' });
-  const setSourceNote = (fetched) => {
-    sourceNote.textContent = `資料來源：文化部藝文活動、臺北旅遊網、桃園觀光行事曆、Accupass、JOIN+1（每天早上更新${fetched ? `，文化部資料 ${fetched}` : ""}）。` +
-      '晚上＝19:00 以後開始。Accupass、JOIN+1 已售完或截止報名、以及標題註明取消的活動不會顯示。類別可以複選。向左滑可以移除活動，之後不再出現。';
+  // 2026-12-05 擁有者要求精簡：只留這兩句（資料來源與日期在設定頁「資料來源狀態」可查）
+  const setSourceNote = () => {
+    sourceNote.textContent = '晚上＝19:00 以後開始。向左滑可以移除活動，之後不再出現。';
   };
   setSourceNote(null);
 
