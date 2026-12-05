@@ -5,10 +5,15 @@ import {
   FOOD, DRINK, BUDGETS, buildQuery, mapUrls, pickIndex, spinTarget, indexAtRotation, isBudget
 } from '../docs/js/lib/places.js';
 
-test('轉盤項目：食物 30 格、飲料 16 家，標籤不重複', () => {
+test('轉盤項目：食物 30 格、飲料 19 家，標籤不重複', () => {
   assert.equal(FOOD.length, 30);
-  assert.equal(DRINK.length, 16);
+  assert.equal(DRINK.length, 19);
   assert.ok(DRINK.some((x) => x.label === '日出茶太'));
+  // 店名太短的用全名搜尋，轉盤上仍顯示短名
+  const q = (label) => DRINK.find((x) => x.label === label)?.q;
+  assert.equal(q('大茗'), '大茗本位製茶堂');
+  assert.equal(q('青山'), '青山 PeakTea');
+  assert.equal(q('有飲'), '有飲 Youin');
   for (const gone of ['春水堂', '茶之魔手', '八曜和茶', 'UG樂己', '珍煮丹', '大苑子']) {
     assert.ok(!DRINK.some((x) => x.label === gone), `擁有者拿掉的：${gone}`);
   }

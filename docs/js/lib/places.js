@@ -41,12 +41,17 @@ export const FOOD = [
 
 // 飲料轉盤：以網路溫度計 DailyView「手搖飲料」口碑聲量排行（2026/6/11～7/10，引自食尚玩家
 // 〈手搖飲TOP10排行榜〉）為底，2026-12-05 擁有者調整：拿掉春水堂、茶之魔手、八曜和茶，
-// 加一沐日、五桐號、鶴茶樓、一芳、COMEBUY、水巷茶弄、日出茶太。
+// 加一沐日、五桐號、鶴茶樓、一芳、COMEBUY、水巷茶弄、日出茶太；2026-12-06 加大茗、青山、有飲。
+// 店名太短、地圖上容易搜到別的東西的，用全名搜尋（label 顯示在轉盤上，q 是搜尋字）。
 export const DRINK_SOURCE = '以網路溫度計 DailyView 手搖飲口碑聲量排行（2026/6/11～7/10）為底，再依個人喜好增減';
 export const DRINK = [
   '50嵐', '茶湯會', 'CoCo都可', '麻古茶坊', '得正', '迷客夏', '龜記', '先喝道', '清心福全',
-  '一沐日', '五桐號', '鶴茶樓', '一芳', 'COMEBUY', '水巷茶弄', '日出茶太'
-].map((name) => ({ label: name, q: name, kind: 'name' }));
+  '一沐日', '五桐號', '鶴茶樓', '一芳', 'COMEBUY', '水巷茶弄', '日出茶太',
+  ['大茗', '大茗本位製茶堂'], ['青山', '青山 PeakTea'], ['有飲', '有飲 Youin']
+].map((x) => {
+  const [label, q] = Array.isArray(x) ? x : [x, x];
+  return { label, q, kind: 'name' };
+});
 
 export const WHEELS = { food: FOOD, drink: DRINK };
 
