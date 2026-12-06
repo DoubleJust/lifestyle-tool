@@ -104,6 +104,10 @@ main {
   outline: none;
 }
 
+/* 分享版轉盤（wheel/）：沒有底部分頁列 */
+body.solo { --tabbar-h: 0px; }
+.solo-foot { margin: 20px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
+
 /* 底部分頁列 */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;

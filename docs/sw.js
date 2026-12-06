@@ -2,7 +2,7 @@
 // API（Apps Script，跨網域）一律不經過這裡，永遠走網路。
 // 改版時執行 `node tools/bump-version.mjs`，會同時更新這裡和 js/config.js。
 
-const CACHE_VERSION = '1.7.5';
+const CACHE_VERSION = '1.7.6';
 const CACHE_NAME = `shell-${CACHE_VERSION}`;
 
 const SHELL = [
@@ -68,7 +68,9 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
       const cached = await caches.match('./index.html', { cacheName: CACHE_NAME });
-      const isShellPage = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+      // 只有 App 根目錄是外殼；wheel/ 等子資料夾的頁面要走網路，不能拿 App 外殼頂替
+      const root = new URL('./', self.location).pathname;
+      const isShellPage = url.pathname === root || url.pathname === `${root}index.html`;
       if (cached && isShellPage) return cached;
       // 其他頁面（例如 poc.html）走網路，離線時退回外殼
       try { return await fetch(req); } catch { return cached || Response.error(); }
