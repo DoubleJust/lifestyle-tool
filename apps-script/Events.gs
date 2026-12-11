@@ -2,6 +2,7 @@
 
 const EV_API_URL_ = 'https://cloud.culture.tw/frontsite/trans/SearchShowAction.do?method=doFindTypeJ&category=all';
 const EV_CACHE_DAYS_ = 92;          // 快取今天起 92 天內的場次
+const EV_WEEKLY_MAX_STALE_DAYS_ = 3; // 週五推播：文化部抓不到時，最多用 3 天前的快取
 const EV_MAX_RANGE_DAYS_ = 31;      // 查詢區間最長 31 天
 const EV_MAX_START_AHEAD_ = 60;     // 起日最晚 60 天後
 const EV_APP_URL_ = 'https://doublejust.github.io/lifestyle-tool/#events';
@@ -38,12 +39,17 @@ function evDateParam_(v, field) {
 function weeklyEventsJob() {
   runJob_('weeklyEventsJob', function () {
     const range = nextWeekRange_();
-    const data = evAllRows_({ locked: true, allowStale: false });
+    // 文化部暫時抓不到時，用前幾天的快取照樣推播（快取涵蓋未來 EV_CACHE_DAYS_ 天，下週的活動都在裡面）
+    const data = evAllRows_({ locked: true, allowStale: true });
+    if (data.stale && addDays_(data.fetched, EV_WEEKLY_MAX_STALE_DAYS_) < ymd_(new Date())) {
+      throw new Error('culture API 抓不到，快取是 ' + data.fetched + ' 的，太舊不推播');
+    }
     const rows = evExcludeUids_(data.rows, evPrefMap_(evReadPrefs_(), 'hidden'));
     const r = evSearch_(rows, range.startDate, range.endDateExclusive, 1000);
-    const text = evWeeklyText_(r, range, { appUrl: EV_APP_URL_ });
+    let text = evWeeklyText_(r, range, { appUrl: EV_APP_URL_ });
+    if (data.stale) text += '\n（文化部今天抓不到，以上是 ' + data.fetched.slice(5).replace('-', '/') + ' 的資料）';
     const res = pushLine_(text, 'events-weekly:' + range.startDate);
-    return 'week=' + range.startDate + ' events=' + r.total + ' ongoing=' + r.ongoingTotal +
+    return 'week=' + range.startDate + (data.stale ? ' stale=' + data.fetched : '') + ' events=' + r.total + ' ongoing=' + r.ongoingTotal +
       ' push=' + res.status + (res.reason ? '/' + res.reason : '');
   });
 }
@@ -101,9 +107,23 @@ function evLoadRows_(opts) {
   }
 }
 
+// 文化部偶爾會暫時回 404／5xx（2026-12-11 早上 6 點與 10 點都失敗，中午就恢復）：失敗時隔一段時間再試
+const EV_FETCH_WAITS_MS_ = [20000, 40000];
+
 function evFetchRaw_() {
-  const res = UrlFetchApp.fetch(EV_API_URL_, { muteHttpExceptions: true, followRedirects: true });
-  const code = res.getResponseCode();
+  let res = null, code = 0, lastErr = null;
+  for (let i = 0; i <= EV_FETCH_WAITS_MS_.length; i++) {
+    if (i > 0) Utilities.sleep(EV_FETCH_WAITS_MS_[i - 1]);
+    try {
+      res = UrlFetchApp.fetch(EV_API_URL_, { muteHttpExceptions: true, followRedirects: true });
+      code = res.getResponseCode();
+      lastErr = null;
+      if (code === 200) break;
+    } catch (e) {
+      lastErr = e;   // 連線逾時等
+    }
+  }
+  if (lastErr) throw lastErr;
   if (code !== 200) throw new Error('culture API HTTP ' + code);
   let data;
   try { data = JSON.parse(res.getContentText('UTF-8')); } catch (e) { throw new Error('culture API bad JSON'); }
