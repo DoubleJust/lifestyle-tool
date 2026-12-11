@@ -116,10 +116,14 @@ function srcWriteCache_(key, today, rows) {
 
 /** 其他來源今天以後的場次 */
 function srcReadCache_(today) {
-  const sh = getSheet_('extra_cache');
-  const last = sh.getLastRow();
-  if (last < 2) return [];
-  return sh.getRange(2, 4, last - 1, 1).getValues()
+  let values = prefetched_('extra_cache', 1);
+  if (!values) {
+    const sh = getSheet_('extra_cache');
+    const last = sh.getLastRow();
+    if (last < 2) return [];
+    values = sh.getRange(2, 4, last - 1, 1).getValues();
+  }
+  return values
     .map(function (v) { try { return JSON.parse(v[0]); } catch (e) { return null; } })
     .filter(function (r) { return r && r.uid && r.start && String(r.end || r.start).slice(0, 10) >= today; });
 }

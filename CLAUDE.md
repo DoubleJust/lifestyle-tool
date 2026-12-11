@@ -44,7 +44,8 @@
 - 2026-12-06 前端 1.7.5（**已通過 iPhone 驗收**）：飲料轉盤加大茗、青山、有飲（19 家），搜尋字用全名：大茗本位製茶堂、青山 PeakTea、有飲 Youin。
 - 2026-12-06 前端 1.7.6（**已通過 iPhone 驗收**）：新增分享給朋友的獨立轉盤頁 `wheel/`（見「店家功能重點」）；主 App 的 service worker 只把根目錄當外殼。
 - 2026-12-11 後端 1.6.2（**已部署**，當天手動補發週五推播成功；重試與快取推播要等文化部再故障才看得到效果）：文化部 API 早上 6 點與 10 點都回 404（中午恢復），週五推播因此失敗。改成抓取失敗隔 20／40 秒重試 2 次；週五推播在文化部抓不到時用 3 天內的快取照推，訊息最後註明資料日期。
-- **目前版本：前端 1.7.6、後端 1.6.2。**
+- 2026-12-12 後端 1.6.3（待部署）：活動查詢加速（參考擁有者另一個工具「今天又怎麼了」v3.4.1 的做法）：一次執行只開一次試算表；`events.search`／`events.prefs` 用 Sheets API 的 `batchGet` 一次讀完 3 張工作表，沒開服務或讀失敗就照舊一張一張讀；每次呼叫在「執行項目」記下花了幾 ms。手動執行 `checkSheetsSpeed()` 可比較兩種讀法的時間並確認結果一樣。
+- **目前版本：前端 1.7.6、後端 1.6.3（待部署，線上仍是 1.6.2）。**
 - 下一步：步驟 5（F2-A 機票搜尋連結）。
 
 ## 活動功能重點（F3）
@@ -75,6 +76,7 @@
 ## 後端資料
 - 試算表「Lifestyle Tool 資料」：`settings`、`my_cards`、`log`（留 90 天）、`events_cache`（文化部，每天覆寫）、`extra_cache`（其他來源，各來源成功時覆寫自己的列）、`push_log`（留 400 天）、`event_prefs`（收藏／移除）。新增工作表要加進 `Sheets.gs` 的 `SHEETS_`，請擁有者執行 `setupSheets()`。
 - 指令碼屬性：`APP_TOKEN`、`SHEET_ID`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_USER_ID`、`KILL_SWITCH`；程式自己寫的 `EV_CACHE_DATE`、`HEALTH`、`rl_<action>`（每日呼叫次數）。
+- 讀試算表：`getSpreadsheet_()` 一次執行只開一次。唯讀查詢可以先呼叫 `prefetchSheets_({ 工作表: 'A2:E' })` 一次讀完好幾張（需要 Apps Script 的「Google Sheets API」進階服務，識別碼 `Sheets`，已寫在 `appsscript.json`），讀取函式再用 `prefetched_(名稱, 欄數)` 取；沒有就照舊讀。注意 API 讀回的日期格式儲存格是序號，和 `getValues` 不同；用 `getSheet_()` 取同一張工作表（要寫入）時預先讀好的那份會作廢。測試在 `tests/sheets-prefetch.test.mjs`。
 - 觸發器由 `setupTriggers()` 建立（只動 `MANAGED_` 裡的）；改觸發器後請擁有者再執行一次。
 
 ## 視覺設計（2026-11-24 擁有者定案，新頁面一律沿用）

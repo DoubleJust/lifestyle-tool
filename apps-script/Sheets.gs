@@ -43,16 +43,63 @@ function setupSheets() {
   console.log('試算表：' + ss.getUrl());
 }
 
+// 一次執行只開一次試算表（openById 每次都要花時間；全域變數每次執行都會重來，不會拿到舊的）
+var ss_ = null;   // var：讓其他 .gs 檔也確定看得到
 function getSpreadsheet_() {
+  if (ss_) return ss_;
   const id = getProp_('SHEET_ID');
   if (!id) throw new Error('SHEET_ID not set; run setupSheets()');
-  return SpreadsheetApp.openById(id);
+  ss_ = SpreadsheetApp.openById(id);
+  return ss_;
 }
 
 function getSheet_(name) {
+  if (pre_) delete pre_[name];   // 會取工作表的多半要寫入：預先讀好的那份就不再用
   const sh = getSpreadsheet_().getSheetByName(name);
   if (!sh) throw new Error('missing sheet ' + name + '; run setupSheets()');
   return sh;
+}
+
+/*
+ * 一次讀好幾張工作表（參考「今天又怎麼了」v3.4.1：一張一張讀 3.7～4.8 秒，用 Sheets API 一次讀完 0.3 秒）。
+ * 需要在 Apps Script 編輯器開「Google Sheets API」服務（識別碼 Sheets）；沒開或讀失敗就照舊一張一張讀。
+ * 只給唯讀的查詢用；之後有人用 getSheet_ 取同一張工作表（通常是要寫入）就作廢。
+ * 讀回來的是 UNFORMATTED_VALUE：文字、數字和 getValues 一樣，但日期格式的儲存格會是序號（呼叫的地方要檢查）。
+ */
+var pre_ = null;
+/** specs：{ 工作表名稱: 'A2:E' }。成功回 true。 */
+function prefetchSheets_(specs) {
+  pre_ = null;
+  try {
+    if (typeof Sheets === 'undefined' || !Sheets || !Sheets.Spreadsheets) return false;
+    const id = getProp_('SHEET_ID');
+    if (!id) return false;
+    const names = Object.keys(specs);
+    const res = Sheets.Spreadsheets.Values.batchGet(id, {
+      ranges: names.map(function (n) { return "'" + n + "'!" + specs[n]; }),
+      valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER'
+    });
+    const vr = (res && res.valueRanges) || [];
+    if (vr.length !== names.length) return false;
+    const map = {};
+    names.forEach(function (n, i) { map[n] = vr[i].values || []; });
+    pre_ = map;
+    return true;
+  } catch (e) {
+    pre_ = null;
+    console.log('prefetchSheets_ failed: ' + sanitize_(String(e && e.message || e)).slice(0, 200));
+    return false;
+  }
+}
+
+/** 預先讀好的列（第 2 列起），每列補齊到 width 欄（API 不會給後面空白的儲存格）；沒有就回 null */
+function prefetched_(name, width) {
+  if (!pre_ || !pre_[name]) return null;
+  return pre_[name].map(function (r) {
+    const row = (r || []).slice(0, width);
+    while (row.length < width) row.push('');
+    return row;
+  });
 }
 
 /** my_cards 第一欄的 card_id（去空白、去重複，最多 100 張） */

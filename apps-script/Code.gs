@@ -10,7 +10,7 @@
  * 部署：「管理部署作業」→ 編輯（鉛筆）→ 版本選「新版本」→ 部署。這樣 /exec 網址才不會變。
  */
 
-const BACKEND_VERSION = '1.6.2';
+const BACKEND_VERSION = '1.6.3';
 
 /**
  * action 白名單。limit = 每日呼叫上限（台北時間每天 00:00 重算）。
@@ -106,7 +106,9 @@ function doPost(e) {
     if (!consumeQuota_(action, def.limit)) return reply_({ ok: false, code: 'RATE' });
 
     const params = body.params && typeof body.params === 'object' ? body.params : {};
+    const t0 = Date.now();
     const data = def.handler(params);
+    console.log(action + ' ' + (Date.now() - t0) + ' ms');   // 在「執行項目」看每次花多久
     return reply_({ ok: true, data: data === undefined ? null : data });
   } catch (err) {
     if (err && err.name === 'BusyError') return reply_({ ok: false, code: 'BUSY' });

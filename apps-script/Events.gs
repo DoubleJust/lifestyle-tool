@@ -16,6 +16,7 @@ function eventsSearch_(params) {
   if (start < today || start > addDays_(today, EV_MAX_START_AHEAD_)) throw inputError_('start');
   if (endEx <= start || endEx > addDays_(start, EV_MAX_RANGE_DAYS_)) throw inputError_('endExclusive');
 
+  evPrefetch_();
   const data = evAllRows_({ allowStale: true });
   const prefs = evReadPrefs_();
   const hidden = evPrefMap_(prefs, 'hidden');
@@ -145,21 +146,65 @@ function evWriteCache_(today, rows) {
 }
 
 function evReadCache_() {
-  const sh = getSheet_('events_cache');
-  const last = sh.getLastRow();
-  if (last < 2) return [];
-  return sh.getRange(2, 3, last - 1, 1).getValues()
+  let values = prefetched_('events_cache', 1);
+  if (!values) {
+    const sh = getSheet_('events_cache');
+    const last = sh.getLastRow();
+    if (last < 2) return [];
+    values = sh.getRange(2, 3, last - 1, 1).getValues();
+  }
+  return values
     .map(function (row) { try { return JSON.parse(row[0]); } catch (e) { return null; } })
     .filter(function (r) { return r && r.uid && r.start; });
+}
+
+/**
+ * 查詢活動前，把會用到的 3 張工作表一次讀完（失敗就照舊一張一張讀）。
+ * 文化部快取不是今天的就不讀：等一下要重抓、重寫。
+ */
+function evPrefetch_() {
+  const specs = { event_prefs: 'A2:E', extra_cache: 'D2:D' };
+  if (getProp_('EV_CACHE_DATE') === ymd_(new Date())) specs.events_cache = 'C2:C';
+  const ok = prefetchSheets_(specs);
+  console.log('evPrefetch_ ' + (ok ? 'batch' : 'fallback') + ' ' + Object.keys(specs).join(','));
+  return ok;
+}
+
+/** 手動執行：比較「一次讀完」和「一張一張讀」的時間，並確認兩種讀法結果一樣（不會改任何資料） */
+function checkSheetsSpeed() {
+  const today = ymd_(new Date());
+  const read = function () {
+    return JSON.stringify([evReadCache_().length, srcReadCache_(today), evReadPrefs_()]);
+  };
+  pre_ = null; ss_ = null;
+  let t = Date.now();
+  const direct = read();
+  const directMs = Date.now() - t;
+
+  pre_ = null; ss_ = null;
+  t = Date.now();
+  const ok = evPrefetch_();
+  const batch = read();
+  const batchMs = Date.now() - t;
+
+  console.log('一張一張讀：' + directMs + ' ms');
+  console.log('一次讀完：' + batchMs + ' ms' + (ok ? '' : '（Sheets API 沒開或讀取失敗，其實還是一張一張讀）'));
+  console.log(direct === batch ? '兩種讀法結果一樣 ✅' : '⚠️ 兩種讀法結果不一樣，請把這段記錄給 Claude 看');
 }
 
 // ── 活動偏好（event_prefs）：A uid、B 狀態 hidden|fav、C 日期、D 標題、E 收藏時的快照 JSON ──
 
 function evReadPrefs_() {
-  const sh = getSheet_('event_prefs');
-  const last = sh.getLastRow();
-  if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, 5).getValues().map(function (v, i) {
+  let values = prefetched_('event_prefs', 5);
+  // 日期欄被設成日期格式時，一次讀取拿到的是序號，和 getValues 不同 → 改回一般讀法
+  if (values && values.some(function (v) { return typeof v[2] === 'number'; })) values = null;
+  if (!values) {
+    const sh = getSheet_('event_prefs');
+    const last = sh.getLastRow();
+    if (last < 2) return [];
+    values = sh.getRange(2, 1, last - 1, 5).getValues();
+  }
+  return values.map(function (v, i) {
     let snap = null;
     if (v[4]) { try { snap = JSON.parse(v[4]); } catch (e) { snap = null; } }
     return {
@@ -237,6 +282,7 @@ function evPruneExpiredPrefs_(rows, today) {
 
 /** action events.prefs：收藏清單（含最新場次）與已移除清單 */
 function eventsPrefs_() {
+  evPrefetch_();
   const prefs = evReadPrefs_();
   const today = ymd_(new Date());
   const favs = prefs.filter(function (p) { return p.state === 'fav'; });
