@@ -14,6 +14,7 @@
 ## 必須遵守
 1. 日期一律以 `Asia/Taipei` 為準，用 `yyyy-MM-dd` 字串與半開區間 `[start, endExclusive)`。
 2. 金鑰、token、LINE user ID、持有卡片清單、真實 API 回應樣本、個人紀錄**一律不 commit**。機密只放 Apps Script 的指令碼屬性。萬一誤 commit：先輪替憑證，再清歷史。
+   Bucket List 的內容（地點、路線、對應的機場代碼）也算個人資料：只放試算表 `bucket_list` 與本機 `private/`（已 gitignore），CLAUDE.md、程式註解和測試都不寫，測試用虛構地點與無關的機場代碼。
    例外：**公開資料**的精簡測試樣本可以放 `tests/fixtures/`（例如文化部活動 19 筆、只留需要的欄位）；完整的原始回應仍不 commit，樣本裡的聯絡信箱等個資要遮掉。
 3. 外部資料只用 `textContent` 顯示（用 `docs/js/ui.js` 的 `h()`），**禁止 `innerHTML`**。
 4. 後端新功能一律註冊在 `Code.gs` 的 `ACTIONS` 白名單，設定每日 `limit`，並做輸入驗證（失敗丟 `inputError_()`）。所有回應都是 JSON：`{ok:true,data}` 或 `{ok:false,code}`，不回傳 stack 或原始錯誤訊息。
