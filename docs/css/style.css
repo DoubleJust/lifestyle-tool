@@ -508,3 +508,40 @@ ul.pl-notes b { color: var(--accent-ink); }
 }
 .pl-budget-row { margin-top: 14px; }
 .pl-budget-row[hidden] { display: none; }
+
+/* ── 機票頁（F2-A 搜尋連結＋Bucket List） ── */
+.fl-mode { margin: 0 4px 12px; }
+.fl-mode button.chip { min-height: 38px; padding: 7px 18px; font-size: 15px; background: var(--surface); box-shadow: var(--shadow); }
+.fl-mode button.chip[aria-pressed="true"] { background: var(--chip-on-bg); }
+.fl-group { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; }
+.fl-group:first-child { margin-top: 0; }
+.fl-group-label { flex: 0 0 auto; width: 3.2em; padding-top: 7px; font-size: 13px; color: var(--muted); }
+.fl-group .chips { flex: 1; margin-top: 0; }
+input[type="text"].fl-code { width: 6.4em; flex: 0 0 auto; padding: 6px 14px; text-transform: uppercase; }
+input[type="text"].fl-code::placeholder { text-transform: none; }
+.fl-dates > div { min-width: 0; }
+.fl-dates label { margin-top: 12px; padding-left: 16px; }
+.fl-dates input[type="text"] { text-transform: uppercase; }
+.fl-back-to { margin: 0; padding: 11px 16px; font-size: 16px; color: var(--muted); }
+.fl-months { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 6px; }
+.fl-months button.chip { padding-left: 0; padding-right: 0; justify-content: center; }
+button.chip.fl-refresh { min-height: 28px; padding: 3px 12px; font-size: 13px; vertical-align: middle; }
+.fl-note { margin: 4px 6px 12px; }
+.bl-cont { display: flex; align-items: baseline; gap: 8px; margin: 18px 6px 8px; font-size: 16px; font-weight: 800; }
+.bl-cont .count { font-size: 12px; font-weight: 600; color: var(--muted); }
+button.bl-place {
+  display: block; width: 100%; min-height: 0; text-align: left; background: var(--surface); border-radius: 22px;
+  padding: 14px 16px 12px; margin-bottom: 10px; box-shadow: var(--shadow); color: var(--fg); font: inherit;
+}
+.bl-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.bl-name { font-size: 17px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+.bl-days { flex-shrink: 0; font-size: 14px; font-weight: 800; color: var(--accent-ink); white-space: nowrap; }
+.bl-place .tags { display: flex; margin-top: 6px; }
+.bl-place .tag { background: var(--field); }
+.bl-place .tag.best { background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+.bl-place .tag.ok { background: transparent; box-shadow: inset 0 0 0 1px var(--tag-line); color: var(--muted); }
+.bl-note { display: block; margin: 6px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.fl-modal-box { text-align: left; }
+.fl-modal-box .pl-modal-kicker { padding-right: 40px; }
+.fl-modal-name { margin: 2px 0 4px; font-size: 22px; font-weight: 800; color: var(--accent-ink); line-height: 1.3; }
+.fl-purpose { font-size: 15px; font-weight: 600; color: var(--muted); }

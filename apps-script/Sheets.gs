@@ -8,7 +8,15 @@ const SHEETS_ = {
   events_cache: ['抓取日期', '開始', '場次 JSON（程式自動覆寫，請勿手動編輯）'],
   push_log: ['時間', 'event_id', '狀態', 'retry_key', 'HTTP', '備註'],
   event_prefs: ['uid', '狀態（hidden＝已移除、fav＝收藏）', '日期', '標題', '收藏時的活動 JSON（程式用）'],
-  extra_cache: ['來源', '抓取日期', '開始', '場次 JSON（程式自動覆寫，請勿手動編輯）']
+  extra_cache: ['來源', '抓取日期', '開始', '場次 JSON（程式自動覆寫，請勿手動編輯）'],
+  // F2 Bucket List：擁有者自己在試算表增減。欄位順序要和 Bucket.gs 的 BUCKET_FIELDS_ 一致
+  bucket_list: ['排序', '洲', '地點', '國家', '目的', '最適合月份（例：3-5,12）', '可接受月份', '注意事項',
+    '建議天數', '抵達機場（三碼）', '回程機場（從別處回台灣才填）', '轉機備註', '啟用（FALSE＝不顯示）']
+};
+
+/** 這些欄設成純文字，否則試算表會把「3-5」「60-65」自動轉成日期（欄號從 1 起算） */
+const SHEET_TEXT_COLS_ = {
+  bucket_list: [6, 7, 9]
 };
 
 /**
@@ -36,6 +44,9 @@ function setupSheets() {
       sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold');
       sh.setFrozenRows(1);
     }
+    (SHEET_TEXT_COLS_[name] || []).forEach(function (col) {
+      sh.getRange(2, col, sh.getMaxRows() - 1, 1).setNumberFormat('@');
+    });
   });
   const blank = ss.getSheetByName('工作表1') || ss.getSheetByName('Sheet1');
   if (blank && ss.getSheets().length > 1 && blank.getLastRow() === 0) ss.deleteSheet(blank);
