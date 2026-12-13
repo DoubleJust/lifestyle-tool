@@ -4,7 +4,7 @@
 //   Skyscanner 單程  /transport/flights/tpe/nrt/270115/
 //   Skyscanner 來回  /transport/flights/tpe/tyoa/270115/270122/   （tyoa＝東京任何機場）
 //   Skyscanner 國家  /transport/flights/tpe/jp/270115/            （打開「探索日本」，有帶日期）
-//   Skyscanner 多城市 /transport/d/tpe/2027-09-01/slz/eze/2027-11-20/tpe/（從 A 進、從 B 出）
+//   Skyscanner 多城市 /transport/d/tpe/2027-05-01/lhr/cdg/2027-05-20/tpe/（從 A 進、從 B 出）
 //   Google Flights   ?q=Flights from TPE to NRT on 2027-01-15 oneway｜... through 2027-01-22
 //     沒有官方文件；國家只會打開探索地圖（日期不會帶入）；多城市不支援 → 改成去程、回程兩個單程連結。
 

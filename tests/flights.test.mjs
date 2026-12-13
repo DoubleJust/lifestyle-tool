@@ -51,15 +51,15 @@ test('Skyscanner：單程、來回、國家', () => {
   assert.equal(one('TSA', 'TYO', '2027-03-01'), 'https://www.skyscanner.com.tw/transport/flights/tsa/tyoa/270301/');
   assert.equal(skyscannerUrl({ from: 'TPE', to: destFor('SEL'), depart: '2027-01-15', ret: '2027-01-22' }),
     'https://www.skyscanner.com.tw/transport/flights/tpe/sela/270115/270122/');
-  assert.equal(skyscannerUrl({ from: 'TPE', to: destFor('USU'), depart: '2027-04-10', ret: '2027-04-16' }),
-    'https://www.skyscanner.com.tw/transport/flights/tpe/usu/270410/270416/');
+  assert.equal(skyscannerUrl({ from: 'TPE', to: destFor('MLE'), depart: '2027-04-10', ret: '2027-04-16' }),
+    'https://www.skyscanner.com.tw/transport/flights/tpe/mle/270410/270416/');
   assert.equal(one('TPE', 'JP', '2027-01-15'), 'https://www.skyscanner.com.tw/transport/flights/tpe/jp/270115/');
   assert.equal(one('TPE', 'VN', '2027-02-01'), 'https://www.skyscanner.com.tw/transport/flights/tpe/vn/270201/');
 });
 
 test('Skyscanner：從 A 進、從 B 出（多城市）', () => {
-  const url = skyscannerUrl({ from: 'TPE', to: destFor('SLZ'), back: destFor('EZE'), depart: '2027-09-01', ret: '2027-11-20' });
-  assert.equal(url, 'https://www.skyscanner.com.tw/transport/d/tpe/2027-09-01/slz/eze/2027-11-20/tpe/');
+  const url = skyscannerUrl({ from: 'TPE', to: destFor('LHR'), back: destFor('CDG'), depart: '2027-05-01', ret: '2027-05-20' });
+  assert.equal(url, 'https://www.skyscanner.com.tw/transport/d/tpe/2027-05-01/lhr/cdg/2027-05-20/tpe/');
 });
 
 test('Google Flights：單程、來回、國家；多城市拆成兩個單程', () => {
@@ -67,15 +67,15 @@ test('Google Flights：單程、來回、國家；多城市拆成兩個單程', 
   assert.equal(dec(googleUrl({ from: 'TPE', to: 'NRT', depart: '2027-01-15' })), 'Flights from TPE to NRT on 2027-01-15 oneway');
   assert.equal(dec(googleUrl({ from: 'TPE', to: 'OSA', depart: '2027-01-15', ret: '2027-01-22' })), 'Flights from TPE to OSA on 2027-01-15 through 2027-01-22');
   assert.equal(dec(googleUrl({ from: 'KHH', to: 'Japan', depart: '2027-01-15' })), 'Flights from KHH to Japan on 2027-01-15 oneway');
-  const u = new URL(googleUrl({ from: 'TPE', to: 'USU', depart: '2027-04-10', ret: '2027-04-16' }));
+  const u = new URL(googleUrl({ from: 'TPE', to: 'MLE', depart: '2027-04-10', ret: '2027-04-16' }));
   assert.equal(u.origin + u.pathname, 'https://www.google.com/travel/flights');
   assert.equal(u.searchParams.get('hl'), 'zh-TW');
   assert.equal(u.searchParams.get('curr'), 'TWD');
 
-  const links = tripLinks({ from: 'TPE', to: destFor('SLZ'), back: destFor('EZE'), depart: '2027-09-01', ret: '2027-11-20' });
+  const links = tripLinks({ from: 'TPE', to: destFor('LHR'), back: destFor('CDG'), depart: '2027-05-01', ret: '2027-05-20' });
   assert.deepEqual(links.google.map((g) => [g.label, dec(g.url)]), [
-    ['去程', 'Flights from TPE to SLZ on 2027-09-01 oneway'],
-    ['回程', 'Flights from EZE to TPE on 2027-11-20 oneway']
+    ['去程', 'Flights from TPE to LHR on 2027-05-01 oneway'],
+    ['回程', 'Flights from CDG to TPE on 2027-05-20 oneway']
   ]);
   assert.equal(tripLinks({ from: 'TPE', to: destFor('OKA'), depart: '2027-04-10' }).google.length, 1);
 });
@@ -84,7 +84,7 @@ test('行程摘要', () => {
   assert.equal(tripSummary({ from: 'TPE', to: destFor('OSA'), depart: '2027-01-15' }), 'TPE → OSA（大阪） 1/15 單程');
   assert.equal(tripSummary({ from: 'TPE', to: destFor('JP'), depart: '2027-01-15', ret: '2027-01-22' }), 'TPE ⇄ JP（日本） 1/15–1/22 來回');
   assert.equal(tripSummary({ from: 'TPE', to: destFor('CDG'), depart: '2027-01-15' }), 'TPE → CDG 1/15 單程');
-  assert.equal(tripSummary({ from: 'TPE', to: destFor('SLZ'), back: destFor('EZE'), depart: '2027-09-01', ret: '2027-11-20' }), 'TPE → SLZ 9/1；EZE → TPE 11/20');
+  assert.equal(tripSummary({ from: 'TPE', to: destFor('LHR'), back: destFor('CDG'), depart: '2027-05-01', ret: '2027-05-20' }), 'TPE → LHR 5/1；CDG → TPE 5/20');
 });
 
 test('月份解析與顯示', () => {

@@ -45,8 +45,9 @@
 - 2026-12-06 前端 1.7.6（**已通過 iPhone 驗收**）：新增分享給朋友的獨立轉盤頁 `wheel/`（見「店家功能重點」）；主 App 的 service worker 只把根目錄當外殼。
 - 2026-12-11 後端 1.6.2（**已部署**，當天手動補發週五推播成功；重試與快取推播要等文化部再故障才看得到效果）：文化部 API 早上 6 點與 10 點都回 404（中午恢復），週五推播因此失敗。改成抓取失敗隔 20／40 秒重試 2 次；週五推播在文化部抓不到時用 3 天內的快取照推，訊息最後註明資料日期。
 - 2026-12-13 後端 1.6.3（**已部署**，iPhone 活動查詢、收藏、移除都正常）：活動查詢加速（參考擁有者另一個工具「今天又怎麼了」v3.4.1 的做法）：一次執行只開一次試算表；`events.search`／`events.prefs` 用 Sheets API 的 `batchGet` 一次讀完 3 張工作表，沒開服務或讀失敗就照舊一張一張讀；每次呼叫在「執行項目」記下花了幾 ms。手動執行 `checkSheetsSpeed()` 可比較兩種讀法的時間並確認結果一樣。2026-12-13 實測：一張一張讀 1694 ms → 一次讀完 648 ms，結果一樣（「一張一張讀」已經只開一次試算表，舊版每張表都重開，實際省更多）。
-- **目前版本：前端 1.7.6、後端 1.6.3。**
-- 下一步：步驟 5（F2-A 機票搜尋連結）。
+- 2026-12-14 步驟 5（F2-A 機票搜尋連結＋擁有者新增的 Bucket List）：**已通過 iPhone 與電腦驗收**（前端 1.8.0、後端 1.7.0 已部署；一般搜尋兩種連結各 3 條航線＋國家、Bucket List 3 個月份／3 個地點（含一筆從 A 進、從 B 出的大旅行）、在試算表改月份後 App 跟著變）。見「機票功能重點」。
+- **目前版本：前端 1.8.0、後端 1.7.0。**
+- 下一步：步驟 6（F2-B Gmail 價格監看），還沒開始。
 
 ## 活動功能重點（F3）
 - 邏輯：後端 `EventsLib.gs`（文化部篩選、搜尋、推播文字、推播判斷）與 `SourcesLib.gs`（其他來源解析、分類、合併），都是純函式，`tests/` 用 node:vm 載入測試；前端 `docs/js/lib/events.js`（期間、篩選）、`eventcache.js`（本機快取）、`health.js`（異常提示文字）。
@@ -73,8 +74,26 @@
 - **分享版轉盤**（2026-12-06）：https://doublejust.github.io/lifestyle-tool/wheel/ ，給朋友用。`docs/wheel/`（`index.html`、`wheel.js`、自己的 `manifest.webmanifest`）直接沿用 `pages/places.js`，所以改清單朋友版也會跟著變；名稱「今天吃什麼」、圖示由 `node tools/make-wheel-icons.mjs` 產生到 `docs/wheel/icons/`。`body.solo`（`--tabbar-h: 0`）沒有分頁列；不呼叫後端、**不註冊 service worker**（不用 bump 也會更新，但改到共用的 css／js 時主 App 仍要 bump）；頁尾一行「想要自己的清單？跟我說」。wheel/ 的檔案不要加進主 App 的 `SHELL`。主 App 的 SW 只有根目錄（`./`、`./index.html`）回外殼，子資料夾的頁面走網路。
 - 不做 F4-B（Places API）：2026-12-04 擁有者判斷資料和 Google Maps 一樣、介面不會更好，不值得綁卡。
 
+## 機票功能重點（F2-A，2026-12-14 擁有者定案，和規格不同處以這裡為準）
+- 頁面上方切換「🔎 一般搜尋｜🌍 Bucket List」（`lt.flights.mode`）。邏輯在 `docs/js/lib/flights.js`（純函式，`tests/flights.test.mjs`），畫面在 `pages/flights.js`。
+- **一般搜尋**：預設**單程**，可切來回；出發 桃園 TPE（預設）／松山 TSA／高雄 KHH 或自己輸入三碼；目的地按鈕 東京、大阪、首爾、釜山、沖繩、曼谷、新加坡＋日本、韓國、泰國、越南（**不放香港**），也可自己輸入三碼。記住上次輸入（`lt.flights.last`，日期過了就重設）。按鈕只建立一次、之後改 `aria-pressed`（重建會讓三碼輸入框失焦）。
+- **連結格式**（2026-12-14 用 Chrome 實測；網站改版時重測並改 `lib/flights.js` 與測試）：
+  - Skyscanner（`www.skyscanner.com.tw/transport`）：`/flights/tpe/nrt/270115/`（單程）、`/flights/tpe/tyoa/270115/270122/`（來回；城市用「任何機場」代碼 tyoa、osaa、sela、bkkt）、`/flights/tpe/jp/270115/`（國家：打開「探索日本」並帶日期）、`/d/tpe/2027-05-01/lhr/cdg/2027-05-20/tpe/`（多城市：從 A 進、從 B 出）。`/flights-from/tpe/?oym=2701` 也可用，但國家路徑會帶日期，比較好。
+  - Google Flights：`?q=Flights from TPE to NRT on 2027-01-15 oneway`（單程）／`... through 2027-01-22`（來回），加 `&hl=zh-TW&curr=TWD`。**沒有官方文件**；國家只會打開探索地圖（不帶日期）；**多城市不支援**（退回首頁），所以從別處回來時拆成「查去程」「查回程」兩個單程連結。每個搜尋下方都有「改開 Google Flights 首頁」的退路。
+- **Bucket List**：擁有者的個人資料，**只存在試算表 `bucket_list`，不進 repo**（第一次的資料是本機 `private/bucket_list.tsv`，`private/` 已 gitignore；測試只用虛構地點）。後端 `bucket.list`（`apps-script/Bucket.gs`，每日 100 次，只去空白、跳過停用的列）；前端每次切到 Bucket List 讀一次、快取在 `lt.flights.bucket`，沒網路先顯示快取，沒有 token 時顯示「到設定頁輸入 token」。記住月份與出發機場（`lt.flights.bl`）。
+- 流程：選月份（1～12）→ 依「洲」分組列出（洲的順序＝組內最小的「排序」；組內「最適合」在前、「可以接受」加小標籤）→ 點地點跳出視窗（`.pl-modal`）：出發日＝那個月 1 號（當月則明天）、回程日＝出發日＋建議天數－1，出發機場預設 TPE，抵達機場預先填好，有「回程機場」的列多一欄「回程從哪裡飛」→「在 Skyscanner 查」「在 Google Flights 查」。
+- **怎麼改清單**（擁有者直接改試算表，App 下次打開 Bucket List 或按「重新整理」就會變）：
+  - 新增地點：在最後加一列；「排序」決定順序（建議每洲隔 10，例如亞洲 10～90、歐洲 110～190）。
+  - 月份欄寫 `3-5,12`、`12-2`（跨年）、`9`，或「全年」；同一個月同時寫在兩欄時算「最適合」。
+  - 「建議天數」可以寫 `6` 或 `60-65`（取第一個數字預填回程日）。
+  - 「抵達機場」「回程機場」填 3 個英文字母；回程機場只有「從別處回台灣」才填（多國連玩的大旅行）。
+  - 暫時不想看到：「啟用」填 FALSE（或 否／0）；刪掉整列也可以。
+  - 月份欄和天數欄已由 `setupSheets()` 設成純文字；如果某格變成日期，把那欄格式改回「純文字」再重打。
+- **建議月份怎麼決定的**（2026-12-12～14）：每個地點先由 Claude 依目的寫出最適合／可以接受／避開的月份與天數並存檔，**之後**才用同一題問 ChatGPT、Grok、Gemini（網頁版，擁有者的帳號）；四家並排比較，一致的直接採用，不一致的上網查證（官方觀光網站、國家公園、氣象機關的統計等）再決定，天數取四家的中間值（含台灣來回飛行）。多國連玩的大旅行算一筆，由擁有者在幾種排法中選一種。各地點的完整比較、來源與大旅行的排法只記在本機規劃書 §7 F2（**清單內容不寫進這個公開檔案**）。新增地點時照同樣流程。
+- 樣式：`.fl-*`／`.bl-*`（style.css 最後一段），沿用 `.chip`、`.map-btn`、`.pl-modal`。
+
 ## 後端資料
-- 試算表「Lifestyle Tool 資料」：`settings`、`my_cards`、`log`（留 90 天）、`events_cache`（文化部，每天覆寫）、`extra_cache`（其他來源，各來源成功時覆寫自己的列）、`push_log`（留 400 天）、`event_prefs`（收藏／移除）。新增工作表要加進 `Sheets.gs` 的 `SHEETS_`，請擁有者執行 `setupSheets()`。
+- 試算表「Lifestyle Tool 資料」：`settings`、`my_cards`、`log`（留 90 天）、`events_cache`（文化部，每天覆寫）、`extra_cache`（其他來源，各來源成功時覆寫自己的列）、`push_log`（留 400 天）、`event_prefs`（收藏／移除）、`bucket_list`（Bucket List，擁有者手動維護）。要設成純文字的欄寫在 `Sheets.gs` 的 `SHEET_TEXT_COLS_`。新增工作表要加進 `Sheets.gs` 的 `SHEETS_`，請擁有者執行 `setupSheets()`。
 - 指令碼屬性：`APP_TOKEN`、`SHEET_ID`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_USER_ID`、`KILL_SWITCH`；程式自己寫的 `EV_CACHE_DATE`、`HEALTH`、`rl_<action>`（每日呼叫次數）。
 - 讀試算表：`getSpreadsheet_()` 一次執行只開一次。唯讀查詢可以先呼叫 `prefetchSheets_({ 工作表: 'A2:E' })` 一次讀完好幾張（需要 Apps Script 的「Google Sheets API」進階服務，識別碼 `Sheets`，已寫在 `appsscript.json`），讀取函式再用 `prefetched_(名稱, 欄數)` 取；沒有就照舊讀。注意 API 讀回的日期格式儲存格是序號，和 `getValues` 不同；用 `getSheet_()` 取同一張工作表（要寫入）時預先讀好的那份會作廢。測試在 `tests/sheets-prefetch.test.mjs`。
 - 觸發器由 `setupTriggers()` 建立（只動 `MANAGED_` 裡的）；改觸發器後請擁有者再執行一次。
