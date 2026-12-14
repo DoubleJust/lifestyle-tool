@@ -8,20 +8,31 @@ const BUCKET_FIELDS_ = ['order', 'continent', 'place', 'country', 'purpose', 'be
 const BUCKET_MAX_ROWS_ = 200;
 const BUCKET_MAX_LEN_ = 300;
 
-/** action bucket.list：{ rows: [...], fetchedAt } */
+/**
+ * action bucket.list：{ rows: [...], fetchedAt, alertsAt }
+ * 每列多一個 alerts：依「國家」欄比對外交部旅遊警示（Alerts.gs／AlertsLib.gs）的結果。
+ */
 function bucketList_() {
-  const width = BUCKET_FIELDS_.length;
-  let rows = null;
-  if (prefetchSheets_({ bucket_list: 'A2:M' })) rows = prefetched_('bucket_list', width);
-  if (!rows) {
-    const sh = getSheet_('bucket_list');
-    const last = sh.getLastRow();
-    rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, width).getValues();
-  }
+  prefetchSheets_({ bucket_list: 'A2:M', travel_alerts: 'A2:F' });   // 一次讀兩張；失敗就照舊一張一張讀
+  const rows = bucketRows_(readBucketRaw_());
+  let alerts = [];
+  try { alerts = readAlerts_(); } catch (e) { alerts = []; }   // 警示讀不到不影響清單
+  rows.forEach(function (r) { r.alerts = alertsForCountry_(alerts, r.country); });
   return {
-    rows: bucketRows_(rows),
-    fetchedAt: Utilities.formatDate(new Date(), TZ_, "yyyy-MM-dd'T'HH:mm:ssXXX")
+    rows: rows,
+    fetchedAt: Utilities.formatDate(new Date(), TZ_, "yyyy-MM-dd'T'HH:mm:ssXXX"),
+    alertsAt: alertsFetchedAt_()
   };
+}
+
+/** 試算表 bucket_list 的原始列（可用 prefetchSheets_ 先讀好的） */
+function readBucketRaw_() {
+  const width = BUCKET_FIELDS_.length;
+  const pre = prefetched_('bucket_list', width);
+  if (pre) return pre;
+  const sh = getSheet_('bucket_list');
+  const last = sh.getLastRow();
+  return last < 2 ? [] : sh.getRange(2, 1, last - 1, width).getValues();
 }
 
 /** 純函式：試算表的列 → 物件。沒有地點的列、啟用欄是 FALSE／否／0 的列都跳過。 */

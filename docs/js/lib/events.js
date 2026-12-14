@@ -25,6 +25,7 @@ export function dayLabel(ymd) {
 }
 
 export const PRESETS = [
+  { id: 'today', name: '今天' },   // 2026-12-15 擁有者新增
   { id: 'thisweek', name: '本週' },
   { id: 'nextweek', name: '下週' },
   { id: 'next30', name: '未來 30 天' },
@@ -43,6 +44,7 @@ export const EVENING_FROM = '19:00';   // 「晚上」：開始時間 19:00 以�
 export function presetRange(id, today) {
   const toNextMon = ((8 - weekday(today)) % 7) || 7;   // 週日 → 1，週一 → 7
   switch (id) {
+    case 'today': return { start: today, endExclusive: addDays(today, 1) };
     case 'thisweek': return { start: today, endExclusive: addDays(today, toNextMon) };
     case 'nextweek': {
       const mon = addDays(today, toNextMon);

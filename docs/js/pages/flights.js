@@ -8,8 +8,10 @@ import { todayTaipei } from '../lib/events.js';
 import {
   ORIGINS, DEFAULT_ORIGIN, DESTS, GF_HOME, normIata, destFor, addDays, checkTrip,
   tripLinks, tripSummary, normalizeBucket, forMonth, formatMonths, defaultDates,
-  parseBucketCache, fetchedLabel, overview, nextGoodMonth
+  parseBucketCache, fetchedLabel, overview, nextGoodMonth,
+  ALERT_FULL, alertBadge, BOCA_LIST_URL, DEAL_SITES
 } from '../lib/flights.js';
+import { fmtTime } from '../lib/health.js';
 
 const MODES = [
   { id: 'search', label: '🔎 一般搜尋' },
@@ -47,7 +49,9 @@ export function mount(view) {
     type: 'button', class: 'chip', 'aria-pressed': String(m.id === mode),
     onclick: () => { if (m.id !== mode) { mode = m.id; store.set('flights.mode', mode); renderMode(); } }
   }, m.label));
-  const modeRow = h('div', { class: 'chips fl-mode' }, modeBtns);
+  // 機票優惠（擁有者 2026-12-15 指定的兩個社群）：點了跳出視窗選要開哪一個
+  const dealBtn = h('button', { type: 'button', class: 'chip fl-deal-btn', onclick: () => openDeals() }, '🔥 優惠');
+  const modeRow = h('div', { class: 'chips fl-mode' }, modeBtns, dealBtn);
 
   const searchBox = h('div');
   const bucketBox = h('div');
@@ -135,6 +139,7 @@ export function mount(view) {
   const cached = parseBucketCache(store.get('flights.bucket', ''));
   let items = cached ? normalizeBucket(cached.rows) : null;
   let fetchedAt = cached ? cached.fetchedAt : '';
+  let alertsAt = cached ? cached.alertsAt : 0;   // 後端最後一次成功抓到外交部警示的時間（毫秒）
   let loading = false;
   let loadError = '';     // 讀不到時要顯示的文字
   let needToken = false;
@@ -162,7 +167,8 @@ export function mount(view) {
       if (!alive) return;
       const rows = Array.isArray(data?.rows) ? data.rows : [];
       fetchedAt = typeof data?.fetchedAt === 'string' ? data.fetchedAt : '';
-      store.set('flights.bucket', JSON.stringify({ rows, fetchedAt }));
+      alertsAt = Number(data?.alertsAt) || 0;
+      store.set('flights.bucket', JSON.stringify({ rows, fetchedAt, alertsAt }));
       items = normalizeBucket(rows);
     } catch (err) {
       if (!alive) return;
@@ -191,6 +197,7 @@ export function mount(view) {
       parts.push(`總覽：${items.length} 個地點的推薦月份與天數。點地點可以查機票；選月份只看那個月適合的。`);
     }
     if (fetchedAt) parts.push(`資料：${fetchedLabel(fetchedAt, today())}`);
+    if (items) parts.push(alertsAt ? `旅遊警示：外交部資料 ${fmtTime(alertsAt)} 抓取（每天早上 6 點）。` : '旅遊警示：還沒抓到外交部資料。');
     if (loading) parts.push(items ? '更新中…' : '讀取中…');
     const refresh = !loading && loadedOnce
       ? h('button', { type: 'button', class: 'chip fl-refresh', onclick: loadBucket }, '重新整理')
@@ -229,7 +236,8 @@ export function mount(view) {
       h('span', { class: `tag ${it.fit === 'best' ? 'best' : 'ok'}` }, it.fit === 'best' ? '最適合' : '可以接受'),
       it.purpose ? h('span', { class: 'tag' }, it.purpose) : null,
       it.country ? h('span', { class: 'tag' }, it.country) : null,
-      it.arrive ? h('span', { class: 'tag' }, it.ret ? `${it.arrive} 進 → ${it.ret} 出` : it.arrive) : null
+      it.arrive ? h('span', { class: 'tag' }, it.ret ? `${it.arrive} 進 → ${it.ret} 出` : it.arrive) : null,
+      alertTag(it)
     ];
     return h('button', { type: 'button', class: 'bl-place', onclick: () => openPlace(it) },
       h('span', { class: 'bl-top' }, h('span', { class: 'bl-name' }, it.place), it.days ? h('span', { class: 'bl-days' }, `${it.days} 天`) : null),
@@ -250,7 +258,35 @@ export function mount(view) {
       h('span', { class: 'bl-ov-head' },
         h('span', { class: 'bl-ov-name' }, it.place, sub ? h('span', { class: 'bl-ov-country' }, sub) : null),
         it.days ? h('span', { class: 'bl-ov-days' }, `${it.days} 天`) : null),
-      h('span', { class: 'bl-ov-months' }, months));
+      h('span', { class: 'bl-ov-months' }, h('span', {}, months), alertTag(it)));
+  }
+
+  /** 外交部旅遊警示標籤（全國等級，多國取最高）；沒有資料就不顯示 */
+  function alertTag(it) {
+    const b = alertBadge(it.alerts);
+    return b ? h('span', { class: `al l${b.level}` }, b.label) : null;
+  }
+
+  /** 視窗裡的完整警示：每個國家一行，特定地區另列，附外交部原頁連結 */
+  function alertBox(it) {
+    if (!it.alerts.length) return null;
+    const multi = it.alerts.length > 1;
+    const line = (a, where) => h('div', { class: 'al-line' },
+      h('span', { class: `al l${a.level}` }, ALERT_FULL[a.level]),
+      h('span', { class: 'al-where' }, [where, a.date].filter(Boolean).join('・'), ' ',
+        h('a', { href: a.link || BOCA_LIST_URL, target: '_blank', rel: 'noopener' }, '原頁 ↗')));
+    const rows = [];
+    for (const t of it.alerts) {
+      if (t.none) { rows.push(h('p', { class: 'al-sub' }, `${t.name}：外交部沒有這一項。`)); continue; }
+      if (!t.country) { rows.push(h('p', { class: 'al-sub' }, `${t.name}：找不到外交部資料，請檢查試算表的「國家」欄。`)); }
+      else rows.push(line(t.country, t.name));
+      for (const r of t.regions) rows.push(line(r, r.region || r.name));
+    }
+    const hasRegion = it.alerts.some((t) => t.regions.length);
+    return h('div', { class: 'al-box' },
+      h('h3', {}, `外交部旅遊警示（${alertsAt ? fmtTime(alertsAt) + ' 抓取，' : ''}每天早上 6 點更新）`),
+      ...rows,
+      hasRegion || multi ? h('p', { class: 'al-sub' }, multi ? '標籤顯示各國全國等級裡最高的；特定地區列在這裡。' : '標籤只顯示全國等級；特定地區列在這裡。') : null);
   }
 
   // ── 點地點跳出的視窗 ──
@@ -292,6 +328,8 @@ export function mount(view) {
     if (best || ok) info.push(h('p', { class: 'bl-note' }, [best ? `最適合 ${best} 月` : '', ok ? `可以接受 ${ok} 月` : ''].filter(Boolean).join('；')));
     if (it.note) info.push(h('p', { class: 'bl-note' }, it.note));
     if (it.via) info.push(h('p', { class: 'bl-note' }, `✈️ ${it.via}`));
+    const ab = alertBox(it);
+    if (ab) info.push(ab);
 
     const box = h('div', { class: 'pl-modal-box fl-modal-box' },
       h('button', { type: 'button', class: 'pl-close', 'aria-label': '關閉', onclick: closeModal }, '✕'),
@@ -313,6 +351,19 @@ export function mount(view) {
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
     update();
+    box.querySelector('.pl-close').focus({ preventScroll: true });
+  }
+
+  function openDeals() {
+    const box = h('div', { class: 'pl-modal-box fl-modal-box' },
+      h('button', { type: 'button', class: 'pl-close', 'aria-label': '關閉', onclick: closeModal }, '✕'),
+      h('p', { class: 'pl-modal-kicker' }, '機票優惠'),
+      h('p', { class: 'fl-modal-name', id: 'fl-modal-name' }, '要開哪一個？'),
+      ...DEAL_SITES.map((d, i) => h('a', { class: `map-btn ${i === 0 ? 'main' : 'sub'}`, href: d.url, target: '_blank', rel: 'noopener', onclick: closeModal }, `${d.label} ↗`)),
+      h('p', { class: 'form-note' }, '會開到 Facebook／Instagram（有裝 App 會開 App）。'));
+    modal.replaceChildren(box);
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
     box.querySelector('.pl-close').focus({ preventScroll: true });
   }
 

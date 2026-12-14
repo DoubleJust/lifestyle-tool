@@ -12,6 +12,7 @@ const HEALTH_SOURCES_ = {
   tycg: { name: '桃園觀光行事曆', staleHours: 48, link: 'https://travel.tycg.gov.tw/zh-tw/event/calendar' },
   accupass: { name: 'Accupass', staleHours: 48, link: 'https://www.accupass.com/?area=north', scrape: true },
   join1: { name: 'JOIN+1', staleHours: 48, link: 'https://join1.app/discover?r=nearby', scrape: true },
+  boca: { name: '外交部旅遊警示', staleHours: 48 },    // 機票頁 Bucket List 用；沒有 link，活動頁不會出現「到 ○○ 找」
   line: { name: 'LINE 推播', staleHours: 0 }            // 只在推播時檢查，不看多久沒用
 };
 
@@ -66,7 +67,7 @@ function healthStatus_() {
 }
 
 /**
- * 排程：每天 6 點。抓文化部資料（順便預熱今天的快取，讓第一次查詢變快）與其他四個來源（Sources.gs），
+ * 排程：每天 6 點。抓文化部資料（順便預熱今天的快取，讓第一次查詢變快）、其他四個來源（Sources.gs）與外交部旅遊警示（Alerts.gs），
  * 失敗只記錄在 HEALTH 與 log、不推 LINE（避免天天推）；再把已結束活動的收藏／移除紀錄刪掉。
  */
 function dailyHealthJob() {
@@ -81,10 +82,11 @@ function dailyHealthJob() {
       culture = 'culture FAIL ' + sanitize_(String(e && e.message || e)).slice(0, 120);
     }
     const extra = refreshExtraSources_();
+    const alerts = refreshAlerts_();   // 外交部旅遊警示（Alerts.gs），失敗不影響其他工作
     let prune = '略過清理（文化部資料不是今天的）';
     if (cultureOk) prune = 'prefs-' + evPruneExpiredPrefs_(evAllRows_({ locked: true, allowStale: false }).rows, ymd_(new Date()));
     healthNotifyOutages_();
-    return [culture, extra, prune].join(' | ');
+    return [culture, extra, alerts, prune].join(' | ');
   });
 }
 
@@ -95,7 +97,7 @@ function healthNotifyOutages_() {
     if (s.key === 'line' || s.status !== 'fail' || s.fails !== 2) return;
     try {
       pushLine_('⚠️ ' + s.name + '連續 2 天抓不到資料' + (s.scrape ? '（網頁可能改版或被擋）' : '') + '：' + s.msg.slice(0, 120) +
-        '\nApp 已改成顯示「到 ' + s.name + ' 找」的連結，需要修 tool。',
+        (s.link ? '\nApp 已改成顯示「到 ' + s.name + ' 找」的連結，需要修 tool。' : '\nApp 先顯示上一次的資料，需要修 tool。'),
         'health:' + s.key + ':' + Utilities.formatDate(new Date(s.since), tz, 'yyyy-MM-dd'));
     } catch (e) {
       writeLog_('healthNotify', 'FAIL ' + sanitize_(String(e && e.message || e)).slice(0, 150), 0);

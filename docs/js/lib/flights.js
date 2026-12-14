@@ -197,7 +197,8 @@ export function normalizeBucket(rows) {
       daysNum: parseDays(r.days),
       arrive: normIata(r.arrive),
       ret: normIata(r.ret),
-      via: String(r.via || '').trim()
+      via: String(r.via || '').trim(),
+      alerts: normalizeAlerts(r.alerts)
     };
   }).filter((x) => x.place);
 }
@@ -283,7 +284,7 @@ export function parseBucketCache(text) {
   try {
     const o = JSON.parse(text);
     if (!o || !Array.isArray(o.rows)) return null;
-    return { rows: o.rows, fetchedAt: typeof o.fetchedAt === 'string' ? o.fetchedAt : '' };
+    return { rows: o.rows, fetchedAt: typeof o.fetchedAt === 'string' ? o.fetchedAt : '', alertsAt: Number(o.alertsAt) || 0 };
   } catch {
     return null;
   }
@@ -296,3 +297,52 @@ export function fetchedLabel(iso, today) {
   if (m[1] === today) return `今天 ${m[2]}`;
   return `${Number(m[1].slice(5, 7))}/${Number(m[1].slice(8, 10))} ${m[2]}`;
 }
+
+// ── 外交部旅遊警示（後端 bucket.list 每列附的 alerts；資料每天 6 點由後端抓 RSS） ──
+
+/** 標籤（樣板 A，2026-12-15 擁有者選）與視窗裡的完整寫法 */
+export const ALERT_SHORT = { 1: '第一級 提醒', 2: '第二級 注意', 3: '第三級 避免前往', 4: '第四級 儘速離境' };
+export const ALERT_FULL = { 1: '第一級：灰色提醒', 2: '第二級：黃色注意', 3: '第三級：橙色避免前往', 4: '第四級：紅色儘速離境' };
+export const BOCA_LIST_URL = 'https://www.boca.gov.tw/sp-trwa-list-1.html';
+
+function cleanAlert(a) {
+  if (!a || typeof a !== 'object') return null;
+  const level = Number(a.level);
+  if (!Number.isInteger(level) || level < 1 || level > 4) return null;
+  const link = String(a.link || '');
+  return {
+    level,
+    name: String(a.name || '').slice(0, 120),
+    region: String(a.region || '').slice(0, 120),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? String(a.date) : '',
+    link: link.startsWith('https://www.boca.gov.tw/') ? link : ''
+  };
+}
+
+/** 後端的 alerts → 前端用（等級與網址都檢查過）。舊快取沒有 alerts 時回 [] */
+export function normalizeAlerts(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 8).map((t) => ({
+    name: String(t?.name || '').slice(0, 40),
+    none: t?.none === true,
+    country: cleanAlert(t?.country),
+    regions: Array.isArray(t?.regions) ? t.regions.map(cleanAlert).filter(Boolean).slice(0, 6) : []
+  })).filter((t) => t.name);
+}
+
+/**
+ * 標籤：所有國家「全國等級」裡最高的（特定地區不算，擁有者定案）。
+ * 沒有任何全國資料（例如只有「外交部沒有這一項」）回 null。
+ */
+export function alertBadge(alerts) {
+  const levels = (alerts || []).map((t) => t.country?.level).filter(Boolean);
+  if (!levels.length) return null;
+  const level = Math.max(...levels);
+  return { level, label: ALERT_SHORT[level] };
+}
+
+// ── 機票優惠（擁有者 2026-12-15 指定；網址去掉分享追蹤參數） ──
+export const DEAL_SITES = [
+  { id: 'fb', label: 'Facebook 社團', url: 'https://www.facebook.com/share/g/1GJ2fp1ZrZ/' },
+  { id: 'ig', label: 'Instagram：cheapflightradar', url: 'https://www.instagram.com/cheapflightradar/' }
+];

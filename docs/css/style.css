@@ -558,3 +558,23 @@ button.bl-ov-row:first-child { border-top: 0; }
 .bl-ov-days { flex-shrink: 0; font-size: 13px; font-weight: 800; color: var(--accent-ink); white-space: nowrap; }
 .bl-ov-months { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
 .bl-ov-months b { color: var(--accent-ink); font-weight: 700; }
+/* 外交部旅遊警示標籤（2026-12-15，樣板 A）：淺色＝淡底深字；深色＝細框彩色字 */
+:root { --al1-bg: #ECEAE6; --al1-fg: #5A524B; --al2-bg: #FFF1B8; --al2-fg: #7A5A00; --al3-bg: #FFD9BD; --al3-fg: #9A3B0A; --al4-bg: #FFD3CF; --al4-fg: #A3221A; }
+@media (prefers-color-scheme: dark) { :root { --al1-bg: transparent; --al1-fg: #BDBDBD; --al2-bg: transparent; --al2-fg: #F2D36B; --al3-bg: transparent; --al3-fg: #F7A26B; --al4-bg: transparent; --al4-fg: #FF8A80; } }
+.al { display: inline-flex; align-items: center; flex-shrink: 0; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.45; white-space: nowrap; }
+@media (prefers-color-scheme: dark) { .al { box-shadow: inset 0 0 0 1px currentColor; } }
+.al.l1 { background: var(--al1-bg); color: var(--al1-fg); }
+.al.l2 { background: var(--al2-bg); color: var(--al2-fg); }
+.al.l3 { background: var(--al3-bg); color: var(--al3-fg); }
+.al.l4 { background: var(--al4-bg); color: var(--al4-fg); }
+.bl-ov-months { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.al-box { margin-top: 10px; padding: 10px 12px; border-radius: 16px; background: var(--field); font-size: 13px; }
+.al-box h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.al-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+.al-where { text-align: right; overflow-wrap: anywhere; }
+.al-where a { font-size: 12px; white-space: nowrap; }
+.al-sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+/* 機票頁上方三顆（一般搜尋｜Bucket List｜優惠）要擠得進 iPhone 一行 */
+.fl-mode { flex-wrap: nowrap; }
+.fl-mode button.chip { padding-left: 13px; padding-right: 13px; white-space: nowrap; }
+.fl-mode button.chip.fl-deal-btn { margin-left: auto; padding-left: 11px; padding-right: 11px; }

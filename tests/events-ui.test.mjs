@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   todayTaipei, addDays, weekday, dayLabel, presetRange, customRange, rangeLabel, showTime,
-  filterEvents, groupByDay, safeUrl, showMatches
+  filterEvents, groupByDay, safeUrl, showMatches, PRESETS
 } from '../docs/js/lib/events.js';
 
 test('todayTaipei：以台北時區換日', () => {
@@ -15,6 +15,12 @@ test('日期工具', () => {
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
   assert.equal(weekday('2026-11-28'), 6);
   assert.equal(dayLabel('2026-12-05'), '12/5（六）');
+});
+
+test('presetRange：今天＝只有今天一天', () => {
+  assert.deepEqual(presetRange('today', '2026-12-15'), { start: '2026-12-15', endExclusive: '2026-12-16' });
+  assert.deepEqual(presetRange('today', '2026-12-31'), { start: '2026-12-31', endExclusive: '2027-01-01' });
+  assert.equal(PRESETS[0].id, 'today', '放在期間按鈕最前面');
 });
 
 test('presetRange：本週＝今天到週日、下週、未來 30 天', () => {

@@ -8,7 +8,8 @@ import {
   DESTS, ORIGINS, normIata, destFor, addDays, daysBetween, checkTrip,
   skyscannerUrl, googleUrl, tripLinks, tripSummary,
   parseMonths, formatMonths, parseDays, normalizeBucket, forMonth, defaultDates,
-  parseBucketCache, fetchedLabel, overview, nextGoodMonth
+  parseBucketCache, fetchedLabel, overview, nextGoodMonth,
+  normalizeAlerts, alertBadge, ALERT_SHORT, DEAL_SITES
 } from '../docs/js/lib/flights.js';
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -190,7 +191,8 @@ test('預先填的日期', () => {
 test('本機快取與時間標示', () => {
   assert.equal(parseBucketCache('not json'), null);
   assert.equal(parseBucketCache('{"rows":1}'), null);
-  assert.deepEqual(parseBucketCache('{"rows":[],"fetchedAt":"2026-12-14T09:12:00+08:00"}'), { rows: [], fetchedAt: '2026-12-14T09:12:00+08:00' });
+  assert.deepEqual(parseBucketCache('{"rows":[],"fetchedAt":"2026-12-14T09:12:00+08:00"}'), { rows: [], fetchedAt: '2026-12-14T09:12:00+08:00', alertsAt: 0 });
+  assert.equal(parseBucketCache('{"rows":[],"alertsAt":1765400000000}').alertsAt, 1765400000000);
   assert.equal(fetchedLabel('2026-12-14T09:12:00+08:00', '2026-12-14'), '今天 09:12');
   assert.equal(fetchedLabel('2026-12-13T21:05:00+08:00', '2026-12-14'), '12/13 21:05');
   assert.equal(fetchedLabel('', '2026-12-14'), '');
@@ -257,4 +259,39 @@ test('後端：bucketList_ 先試 Sheets API 一次讀，沒有就直接讀工�
   assert.deepEqual(res.rows.map((r) => r.place), ['地點甲']);
   assert.equal(res.fetchedAt, '2026-12-14T09:12:00+08:00');
   assert.equal(getValues, 1, '沒開 Sheets API：照舊讀');
+});
+
+test('旅遊警示：整理後端資料、標籤取全國等級最高的', () => {
+  const raw = [
+    { name: '甲國', none: false, country: { level: 3, name: '甲國', date: '2026-12-11', link: 'https://www.boca.gov.tw/a' }, regions: [{ level: 4, name: '甲國', region: '北方', link: 'https://evil.example/' }] },
+    { name: '乙國', none: false, country: { level: 9, name: '乙國' }, regions: [] },
+    { name: '丙國', none: false, country: { level: 2, name: '丙國', date: 'bad' }, regions: 'x' },
+    { name: '南極', none: true, country: null, regions: [] },
+    { name: '' }
+  ];
+  const a = normalizeAlerts(raw);
+  assert.equal(a.length, 4, '沒有名稱的丟掉');
+  assert.equal(a[0].regions[0].link, '', '不是外交部的網址不留');
+  assert.equal(a[1].country, null, '等級不是 1～4 就當沒有');
+  assert.equal(a[2].country.date, '');
+  assert.deepEqual(a[2].regions, []);
+  assert.equal(a[3].none, true);
+  assert.deepEqual(alertBadge(a), { level: 3, label: '第三級 避免前往' }, '特定地區的第四級不算進標籤');
+  assert.equal(alertBadge([a[3]]), null, '只有「外交部沒有這一項」：不顯示標籤');
+  assert.equal(alertBadge([]), null);
+  assert.deepEqual(normalizeAlerts(undefined), [], '舊快取沒有 alerts');
+  assert.deepEqual(Object.keys(ALERT_SHORT), ['1', '2', '3', '4']);
+  const item = normalizeBucket([{ ...ROWS[0], alerts: raw }])[0];
+  assert.equal(alertBadge(item.alerts).level, 3, 'normalizeBucket 會帶上 alerts');
+});
+
+test('機票優惠：兩個擁有者指定的網站，網址不帶分享追蹤參數', () => {
+  assert.deepEqual(DEAL_SITES.map((d) => d.id), ['fb', 'ig']);
+  for (const d of DEAL_SITES) {
+    const u = new URL(d.url);
+    assert.equal(u.protocol, 'https:');
+    assert.equal(u.search, '', d.id);
+  }
+  assert.equal(new URL(DEAL_SITES[0].url).hostname, 'www.facebook.com');
+  assert.equal(new URL(DEAL_SITES[1].url).hostname, 'www.instagram.com');
 });
