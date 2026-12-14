@@ -8,6 +8,7 @@
 - 後端：`apps-script/`（Google Apps Script Web App，執行身分「我」、存取權「所有人」）。目前沒有 clasp，由擁有者把檔案貼進線上編輯器部署。
 - 推播：LINE Messaging API（`apps-script/Line.gs`），排程在 `Triggers.gs`（週五 10 點 `weeklyEventsJob`、每天 6 點 `dailyHealthJob`、週日 3 點 `cleanupJob`）。
 - 活動來源：文化部（主要，`Events.gs`）＋臺北旅遊網、桃園觀光行事曆、Accupass、JOIN+1（`SourcesLib.gs` 解析、`Sources.gs` 抓取，每天 6 點由 `dailyHealthJob` 抓一次存進 `extra_cache`）。查詢／推播／收藏都用 `evAllRows_()` 合併，同標題同一天視為重複、以文化部為主。
+- 外交部旅遊警示：政府資料開放平臺「國外旅遊警示分級表」的 RSS（`https://www.boca.gov.tw/sp-trwa-rss-1.xml`，外交部領事事務局，政府資料開放授權，免費、不用金鑰）。`AlertsLib.gs` 解析與比對（純函式）、`Alerts.gs` 抓取與存檔，每天 6 點由 `dailyHealthJob` 抓一次。
 - 主畫面名稱「Lifestyle Tool」；圖示由 `tools/icon-source.png`（擁有者提供）經 `node tools/make-icons.mjs` 產生。
 - repo `DoubleJust/lifestyle-tool` 是**公開**的。
 
@@ -48,13 +49,14 @@
 - 2026-12-13 後端 1.6.3（**已部署**，iPhone 活動查詢、收藏、移除都正常）：活動查詢加速（參考擁有者另一個工具「今天又怎麼了」v3.4.1 的做法）：一次執行只開一次試算表；`events.search`／`events.prefs` 用 Sheets API 的 `batchGet` 一次讀完 3 張工作表，沒開服務或讀失敗就照舊一張一張讀；每次呼叫在「執行項目」記下花了幾 ms。手動執行 `checkSheetsSpeed()` 可比較兩種讀法的時間並確認結果一樣。2026-12-13 實測：一張一張讀 1694 ms → 一次讀完 648 ms，結果一樣（「一張一張讀」已經只開一次試算表，舊版每張表都重開，實際省更多）。
 - 2026-12-14 步驟 5（F2-A 機票搜尋連結＋擁有者新增的 Bucket List）：**已通過 iPhone 與電腦驗收**（前端 1.8.0、後端 1.7.0 已部署；一般搜尋兩種連結各 3 條航線＋國家、Bucket List 3 個月份／3 個地點（含一筆從 A 進、從 B 出的大旅行）、在試算表改月份後 App 跟著變）。見「機票功能重點」。
 - 2026-12-15 前端 1.8.1（**已通過 iPhone 驗收**）：Bucket List 新增「📋 總覽」（擁有者選樣板 B），依洲列出全部地點的最適合／可以接受月份與建議天數，點地點可以直接查機票。後端沒改。
-- **目前版本：前端 1.8.1、後端 1.7.0。**
+- 2026-12-15 前端 1.9.0／後端 1.8.0（後端已部署、**已通過 iPhone 驗收**）：Bucket List 顯示外交部旅遊警示（擁有者選樣板 A：文字標籤）；機票頁「🔥 優惠」按鈕（Facebook 社團／Instagram 二選一）；活動頁期間多「今天」。見「機票功能重點」「活動功能重點」。
+- **目前版本：前端 1.9.0、後端 1.8.0。**
 - 下一步：步驟 6（F2-B Gmail 價格監看），還沒開始。
 
 ## 活動功能重點（F3）
 - 邏輯：後端 `EventsLib.gs`（文化部篩選、搜尋、推播文字、推播判斷）與 `SourcesLib.gs`（其他來源解析、分類、合併），都是純函式，`tests/` 用 node:vm 載入測試；前端 `docs/js/lib/events.js`（期間、篩選）、`eventcache.js`（本機快取）、`health.js`（異常提示文字）。
 - 縣市：地址沒寫縣市時用行政區名稱判斷，再不行才用經緯度矩形（台北矩形會包到新北，只當最後手段）。
-- 篩選：期間（本週／下週／未來 30 天／自訂）＋日子（不限／平日／週末）＋🌙晚上（19:00 以後開始）＋地區＋類別（可複選，`lt.events.cats`）。自訂日期記在 `lt.events.custom`。
+- 篩選：期間（今天／本週／下週／未來 30 天／自訂；「今天」2026-12-15 擁有者新增）＋日子（不限／平日／週末）＋🌙晚上（19:00 以後開始）＋地區＋類別（可複選，`lt.events.cats`）。自訂日期記在 `lt.events.custom`。
 - 其他來源的類別：`SRC_CATEGORY_RULES_` 依標題（＋Accupass 標籤）判斷，用和文化部相同的類別，另有市集、運動、美食、節慶、旅遊走讀、聚會交友。
 - 不顯示：Accupass 報名按鈕停用或售完（活動頁 RSC 的 `registerBtn`）、JOIN+1 頁首狀態是截止報名／活動結束／額滿／候補、文化部標題註明取消或停演（`EV_CANCELLED_RE_`）。文化部沒有售完資訊（`onSales` 只代表有無售票，OPENTIX 的售票狀態是前端載入的）。
 - 左滑移除／收藏存在試算表 `event_prefs`（手機電腦同步），已移除的活動不出現在查詢與週五推播；活動結束後由 `dailyHealthJob` 自動刪除紀錄（`evExpiredPrefUids_`：今天資料裡沒有不代表結束——收藏看快照裡還有沒有今天以後的場次，移除則設定後 30 天內保留）。
@@ -93,11 +95,17 @@
   - 暫時不想看到：「啟用」填 FALSE（或 否／0）；刪掉整列也可以。
   - 月份欄和天數欄已由 `setupSheets()` 設成純文字；如果某格變成日期，把那欄格式改回「純文字」再重打。
 - **建議月份怎麼決定的**（2026-12-12～14）：每個地點先由 Claude 依目的寫出最適合／可以接受／避開的月份與天數並存檔，**之後**才用同一題問 ChatGPT、Grok、Gemini（網頁版，擁有者的帳號）；四家並排比較，一致的直接採用，不一致的上網查證（官方觀光網站、國家公園、氣象機關的統計等）再決定，天數取四家的中間值（含台灣來回飛行）。多國連玩的大旅行算一筆，由擁有者在幾種排法中選一種。各地點的完整比較、來源與大旅行的排法只記在本機規劃書 §7 F2（**清單內容不寫進這個公開檔案**）。新增地點時照同樣流程。
-- 樣式：`.fl-*`／`.bl-*`（style.css 最後一段），沿用 `.chip`、`.map-btn`、`.pl-modal`。
+- **外交部旅遊警示**（2026-12-15，樣板 A）：
+  - 後端 `refreshAlerts_()` 抓 RSS → `alertParseRss_()` 解析標題「第○級：… - 國名或地區 - 英文」（「未發布旅遊警示分級」的不收）→ 整份覆寫試算表 `travel_alerts`；少於 50 筆視為格式改了、當失敗。抓取成敗記在 HEALTH 的 `boca`（沒有 link，所以活動頁不會出現「到 ○○ 找」）。部署後可手動執行 `refreshAlertsNow()` 確認。
+  - 比對：`bucket.list` 依每列的「國家」欄（`alertTokens_`：用、，,/＋& 分開、去括號、「祕」改「秘」）附上 `alerts`：全國警示＝名稱相同且沒有地區；特定地區＝同名但有地區、名稱以國名開頭，或在 `ALERT_REGION_ALIAS_`（標題沒寫國名的地區→國名，**通用表**，外交部新增這類地區時補）；`ALERT_NONE_`（南極）顯示「外交部沒有這一項」；比對不到顯示「找不到外交部資料，請檢查試算表的國家欄」。
+  - 畫面：總覽列與月份卡片的文字標籤＝全國等級（多國取最高，特定地區不算），`ALERT_SHORT`；視窗的 `.al-box` 逐國列完整等級、日期、外交部原頁，特定地區另列。顏色是 style.css 的 `--al1-*`～`--al4-*`（淺色淡底深字、深色細框彩色字）。
+  - 變動推播：指令碼屬性 `ALERT_LEVELS` 記上次各國全國等級；有變動時合併推 1 則 LINE（`alerts:日期`，第一次與新加入的國家只記錄）。
+- **🔥 優惠**（2026-12-15）：模式列第三顆，跳出 `.pl-modal` 選 Facebook 社團或 Instagram（`DEAL_SITES`，網址去掉分享追蹤參數）。模式列 `flex-wrap: nowrap`、按鈕內距縮小，三顆才擠得進 iPhone 一行。
+- 樣式：`.fl-*`／`.bl-*`／`.al*`（style.css 最後幾段），沿用 `.chip`、`.map-btn`、`.pl-modal`。
 
 ## 後端資料
-- 試算表「Lifestyle Tool 資料」：`settings`、`my_cards`、`log`（留 90 天）、`events_cache`（文化部，每天覆寫）、`extra_cache`（其他來源，各來源成功時覆寫自己的列）、`push_log`（留 400 天）、`event_prefs`（收藏／移除）、`bucket_list`（Bucket List，擁有者手動維護）。要設成純文字的欄寫在 `Sheets.gs` 的 `SHEET_TEXT_COLS_`。新增工作表要加進 `Sheets.gs` 的 `SHEETS_`，請擁有者執行 `setupSheets()`。
-- 指令碼屬性：`APP_TOKEN`、`SHEET_ID`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_USER_ID`、`KILL_SWITCH`；程式自己寫的 `EV_CACHE_DATE`、`HEALTH`、`rl_<action>`（每日呼叫次數）。
+- 試算表「Lifestyle Tool 資料」：`settings`、`my_cards`、`log`（留 90 天）、`events_cache`（文化部，每天覆寫）、`extra_cache`（其他來源，各來源成功時覆寫自己的列）、`push_log`（留 400 天）、`event_prefs`（收藏／移除）、`bucket_list`（Bucket List，擁有者手動維護）、`travel_alerts`（外交部旅遊警示，每天 6 點整份覆寫）。要設成純文字的欄寫在 `Sheets.gs` 的 `SHEET_TEXT_COLS_`。新增工作表要加進 `Sheets.gs` 的 `SHEETS_`，請擁有者執行 `setupSheets()`。
+- 指令碼屬性：`APP_TOKEN`、`SHEET_ID`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_USER_ID`、`KILL_SWITCH`；程式自己寫的 `EV_CACHE_DATE`、`HEALTH`、`ALERT_LEVELS`（Bucket List 各國上次的警示等級）、`rl_<action>`（每日呼叫次數）。
 - 讀試算表：`getSpreadsheet_()` 一次執行只開一次。唯讀查詢可以先呼叫 `prefetchSheets_({ 工作表: 'A2:E' })` 一次讀完好幾張（需要 Apps Script 的「Google Sheets API」進階服務，識別碼 `Sheets`，已寫在 `appsscript.json`），讀取函式再用 `prefetched_(名稱, 欄數)` 取；沒有就照舊讀。注意 API 讀回的日期格式儲存格是序號，和 `getValues` 不同；用 `getSheet_()` 取同一張工作表（要寫入）時預先讀好的那份會作廢。測試在 `tests/sheets-prefetch.test.mjs`。
 - 觸發器由 `setupTriggers()` 建立（只動 `MANAGED_` 裡的）；改觸發器後請擁有者再執行一次。
 
