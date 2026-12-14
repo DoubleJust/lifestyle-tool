@@ -75,3 +75,10 @@ function alertsFetchedAt_() {
   const h = healthRead_().boca;
   return h && h.lastOk ? h.lastOk : 0;
 }
+
+/** 手動執行：馬上抓一次外交部旅遊警示（部署後確認 Apps Script 抓得到），結果印在執行記錄 */
+function refreshAlertsNow() {
+  const summary = refreshAlerts_();
+  writeLog_('refreshAlertsNow', summary, 0);
+  console.log(summary);
+}
