@@ -8,7 +8,7 @@ import { todayTaipei } from '../lib/events.js';
 import {
   ORIGINS, DEFAULT_ORIGIN, DESTS, GF_HOME, normIata, destFor, addDays, checkTrip,
   tripLinks, tripSummary, normalizeBucket, forMonth, formatMonths, defaultDates,
-  parseBucketCache, fetchedLabel
+  parseBucketCache, fetchedLabel, overview, nextGoodMonth
 } from '../lib/flights.js';
 
 const MODES = [
@@ -144,7 +144,12 @@ export function mount(view) {
   const monthChips = h('div', { class: 'fl-months' });
   const blStatus = h('p', { class: 'form-note' });
   const blList = h('div');
-  bucketBox.append(card('想在幾月出發？', monthChips, blStatus), blList);
+  // 「總覽」＝month 0：不看月份，列出全部地點的推薦月份與天數（2026-12-15 擁有者選樣板 B）
+  const ovBtn = h('button', {
+    type: 'button', class: 'fl-ov-btn', 'aria-pressed': 'false',
+    onclick: () => { month = 0; saveBl(); renderBucket(); }
+  }, '📋 總覽');
+  bucketBox.append(h('section', { class: 'card' }, h('h2', { class: 'fl-h2' }, h('span', {}, '想在幾月出發？'), ovBtn), monthChips, blStatus), blList);
 
   async function loadBucket() {
     if (loading) return;
@@ -175,6 +180,7 @@ export function mount(view) {
     monthChips.replaceChildren(...Array.from({ length: 12 }, (_, i) => i + 1).map((m) => chip(`${m}月`, m === month, () => {
       month = m; saveBl(); renderBucket();
     })));
+    ovBtn.setAttribute('aria-pressed', String(!month));
 
     // 狀態列
     const parts = [];
@@ -182,7 +188,7 @@ export function mount(view) {
       const r = forMonth(items, month);
       parts.push(`${month} 月適合 ${r.best + r.ok} 個地點（最適合 ${r.best}、可以接受 ${r.ok}）。`);
     } else if (items && !month) {
-      parts.push(`清單共 ${items.length} 個地點，先選月份。`);
+      parts.push(`總覽：${items.length} 個地點的推薦月份與天數。點地點可以查機票；選月份只看那個月適合的。`);
     }
     if (fetchedAt) parts.push(`資料：${fetchedLabel(fetchedAt, today())}`);
     if (loading) parts.push(items ? '更新中…' : '讀取中…');
@@ -207,6 +213,11 @@ export function mount(view) {
         nodes.push(h('h3', { class: 'bl-cont' }, g.continent, h('span', { class: 'count' }, String(g.items.length))));
         for (const it of g.items) nodes.push(placeCard(it));
       }
+    } else if (items && items.length) {
+      for (const g of overview(items).groups) {
+        nodes.push(h('h3', { class: 'bl-cont' }, g.continent, h('span', { class: 'count' }, String(g.items.length))));
+        nodes.push(h('section', { class: 'card bl-ov-card' }, g.items.map(overviewRow)));
+      }
     } else if (items && !items.length && !loading) {
       nodes.push(h('p', { class: 'muted fl-note' }, '清單是空的：請在試算表 bucket_list 新增地點。'));
     }
@@ -226,6 +237,22 @@ export function mount(view) {
       it.via && it.ret ? h('span', { class: 'bl-note' }, it.via) : null);
   }
 
+  /** 總覽的一列：地點＋國家・目的、天數；下一行是最適合／可以接受的月份 */
+  function overviewRow(it) {
+    const best = formatMonths(it.best);
+    const ok = formatMonths(it.ok);
+    const sub = [it.country, it.purpose].filter(Boolean).join('・');
+    const months = [];
+    if (best) months.push('最適合 ', h('b', {}, `${best} 月`));
+    if (ok) months.push(best ? '　' : '', `可以接受 ${ok} 月`);
+    if (!best && !ok) months.push('還沒填月份');
+    return h('button', { type: 'button', class: 'bl-ov-row', onclick: () => openPlace(it, nextGoodMonth(it, today())) },
+      h('span', { class: 'bl-ov-head' },
+        h('span', { class: 'bl-ov-name' }, it.place, sub ? h('span', { class: 'bl-ov-country' }, sub) : null),
+        it.days ? h('span', { class: 'bl-ov-days' }, `${it.days} 天`) : null),
+      h('span', { class: 'bl-ov-months' }, months));
+  }
+
   // ── 點地點跳出的視窗 ──
   const modal = h('div', { class: 'pl-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'fl-modal-name', hidden: true });
   modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
@@ -233,8 +260,8 @@ export function mount(view) {
   document.addEventListener('keydown', onKey);
   document.body.append(modal);
 
-  function openPlace(it) {
-    const d = defaultDates(month, it.daysNum, today());
+  function openPlace(it, m = month) {
+    const d = defaultDates(m, it.daysNum, today());
     const f = { depart: d.depart, ret: d.ret, from: blFrom, arrive: it.arrive, back: it.ret };
     const out = h('div', { 'aria-live': 'polite' });
 

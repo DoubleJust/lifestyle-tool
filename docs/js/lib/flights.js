@@ -231,6 +231,39 @@ export function forMonth(items, month) {
   };
 }
 
+/** 依洲分組（洲的順序＝組內最小的「排序」，組內依排序）。forMonth 和總覽共用 */
+function groupByContinent(list) {
+  const byCont = new Map();
+  for (const it of list) {
+    if (!byCont.has(it.continent)) byCont.set(it.continent, []);
+    byCont.get(it.continent).push(it);
+  }
+  return [...byCont.entries()]
+    .map(([continent, xs]) => ({ continent, min: Math.min(...xs.map((x) => x.order)), items: xs.sort((a, b) => a.order - b.order) }))
+    .sort((a, b) => a.min - b.min)
+    .map(({ continent, items }) => ({ continent, items }));
+}
+
+/** 總覽：全部地點依洲分組（不看月份）。回傳 { groups, total } */
+export function overview(items) {
+  return { groups: groupByContinent([...items]), total: items.length };
+}
+
+/**
+ * 從總覽點地點時要預填哪個月：從這個月起往後找第一個「最適合」的月份，
+ * 沒有最適合就找「可以接受」，都沒有就用這個月。
+ */
+export function nextGoodMonth(item, today) {
+  const cur = Number(today.slice(5, 7));
+  for (const list of [item.best, item.ok]) {
+    for (let k = 0; k < 12; k++) {
+      const m = (cur - 1 + k) % 12 + 1;
+      if (list.includes(m)) return m;
+    }
+  }
+  return cur;
+}
+
 /**
  * 選了月份和地點後預先填的日期：出發日＝那個月的 1 號（已經到這個月就用明天；過了就明年），
  * 回程日＝出發日＋建議天數－1（沒有天數就 +6）。

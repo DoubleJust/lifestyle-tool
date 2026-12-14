@@ -8,7 +8,7 @@ import {
   DESTS, ORIGINS, normIata, destFor, addDays, daysBetween, checkTrip,
   skyscannerUrl, googleUrl, tripLinks, tripSummary,
   parseMonths, formatMonths, parseDays, normalizeBucket, forMonth, defaultDates,
-  parseBucketCache, fetchedLabel
+  parseBucketCache, fetchedLabel, overview, nextGoodMonth
 } from '../docs/js/lib/flights.js';
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -153,6 +153,31 @@ test('Bucket List：在試算表改月份，篩選結果跟著變', () => {
   assert.ok(!forMonth(normalizeBucket(ROWS), 7).groups.length);
   assert.deepEqual(forMonth(normalizeBucket(changed), 7).groups[0].items.map((x) => x.place), ['雪山鎮']);
   assert.ok(!forMonth(normalizeBucket(changed), 1).groups.some((g) => g.items.some((x) => x.place === '雪山鎮')));
+});
+
+test('Bucket List 總覽：全部地點依洲分組、組內依排序', () => {
+  const items = normalizeBucket(ROWS);
+  const ov = overview(items);
+  assert.equal(ov.total, 5);
+  assert.deepEqual(ov.groups.map((g) => [g.continent, g.items.map((x) => x.place)]), [
+    ['測試洲甲', ['虛構島', '雪山鎮']],
+    ['測試洲乙', ['沒有三碼的地方', '極光村']],
+    ['大旅行洲', ['環遊大旅行']]
+  ]);
+  assert.equal(items[0].place, '虛構島', '不會改到原本的陣列順序');
+  assert.deepEqual(overview([]).groups, []);
+});
+
+test('從總覽點地點：預填從這個月起第一個適合的月份', () => {
+  const [isle, snow, aurora, trip, noCode] = normalizeBucket(ROWS);
+  assert.equal(nextGoodMonth(isle, '2026-12-15'), 3, '最適合 3–5：12 月看 → 隔年 3 月');
+  assert.equal(nextGoodMonth(isle, '2026-04-10'), 4, '這個月就最適合 → 這個月');
+  assert.equal(nextGoodMonth(snow, '2026-12-15'), 1);
+  assert.equal(nextGoodMonth(aurora, '2026-04-01'), 9);
+  assert.equal(nextGoodMonth(trip, '2026-10-01'), 9, '只有 9 月最適合：跨到明年 9 月');
+  assert.equal(nextGoodMonth({ best: [], ok: [6] }, '2026-12-15'), 6, '沒有最適合就找可以接受');
+  assert.equal(nextGoodMonth({ best: [], ok: [] }, '2026-12-15'), 12, '都沒有就用這個月');
+  assert.equal(noCode.place, '沒有三碼的地方');
 });
 
 test('預先填的日期', () => {
